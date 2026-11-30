@@ -13,7 +13,7 @@ using System.TestLibraries.Utilities;
 /// <summary>
 /// Tests Dimensions.Correction.Run: a run after a preview, a stale token, the rollback on a mid-run error, the global and shortcut
 /// dimension code fields, the analysis view update, the correction log, the background threshold and the permission sets.
-/// Each test seeds its own XDIMT data.
+/// Each test seeds its own XDIMT data, then restores General Ledger Setup and deletes only the correction-log rows that run created.
 /// </summary>
 codeunit 98350 "Dim Corr Run Tst ori"
 {
@@ -39,6 +39,11 @@ codeunit 98350 "Dim Corr Run Tst ori"
         ValueATok: Label 'XVA', Locked = true;
         ValueBTok: Label 'XVB', Locked = true;
         ViewTok: Label 'XDIMTAV', Locked = true;
+        SavedGlobalDim1Code: Code[20];
+        SavedShortcutDim1Code: Code[20];
+        LedgerSetupSaved: Boolean;
+        CorrectionLogFloor: Integer;
+        CorrectionLogFloorSet: Boolean;
 
     /// <summary>AC2/AC3/AC5/AC7: a run after a preview writes the ok rows, the global and shortcut fields and the log, and skips own-dimension lines.</summary>
     [Test]
@@ -94,6 +99,7 @@ codeunit 98350 "Dim Corr Run Tst ori"
         Assert.AreEqual(GLEntry."Dimension Set ID", CorrectionLine."New Dimension Set ID", 'New set in the log');
         Assert.AreEqual(GLEntry.SystemId, CorrectionLine."Record SystemId", 'SystemId in the log');
         Cleanup();
+        AssertLedgerSetupRestored();
     end;
 
     /// <summary>AC2/AC7: a stale token is refused with PreconditionFailed and nothing is written or logged.</summary>
@@ -101,7 +107,6 @@ codeunit 98350 "Dim Corr Run Tst ori"
     procedure Scenario_AC02_StaleTokenIsRefused()
     var
         GLEntry: Record "G/L Entry";
-        Correction: Record "Dimension Correction ori";
         Preview: JsonObject;
         Reply: JsonObject;
         EntryNo: Integer;
@@ -124,7 +129,7 @@ codeunit 98350 "Dim Corr Run Tst ori"
         Assert.AreEqual('preview again', Reply.GetText('nextStep'), 'Next step');
         GLEntry.Get(EntryNo);
         Assert.AreEqual(DimensionSetFor(DimensionTok, ValueATok, OtherDimensionTok, 'XUA'), GLEntry."Dimension Set ID", 'Not corrected');
-        Assert.IsTrue(Correction.IsEmpty(), 'No log entry');
+        AssertNoCorrectionLogFromThisRun();
         Cleanup();
     end;
 
@@ -133,7 +138,6 @@ codeunit 98350 "Dim Corr Run Tst ori"
     procedure Scenario_AC03_MidRunErrorRollsBack()
     var
         GLEntry: Record "G/L Entry";
-        CorrectionLine: Record "Dim. Correction Line ori";
         FailSubscriber: Codeunit "Dim Corr Fail Sub ori";
         Reply: JsonObject;
         FirstNo: Integer;
@@ -158,8 +162,11 @@ codeunit 98350 "Dim Corr Run Tst ori"
         Assert.AreEqual(DimensionSetFor(DimensionTok, ValueATok, '', ''), GLEntry."Dimension Set ID", 'First row rolled back');
         GLEntry.Get(SecondNo);
         Assert.AreEqual(DimensionSetFor(DimensionTok, ValueATok, '', ''), GLEntry."Dimension Set ID", 'Second row untouched');
-        Assert.IsTrue(CorrectionLine.IsEmpty(), 'No log lines');
+        AssertNoCorrectionLogFromThisRun();
         Cleanup();
+        // The Commit above persisted the ledger-setup change. Commit the restore and the removal of the seeded entries.
+        Commit();
+        AssertLedgerSetupRestored();
     end;
 
     /// <summary>AC4/AC7: a correction of G/L Entry updates the analysis views that include the changed dimension.</summary>
@@ -218,7 +225,6 @@ codeunit 98350 "Dim Corr Run Tst ori"
     [Test]
     procedure Scenario_AC02_InvalidAndRefusedRequestsWriteNothing()
     var
-        Correction: Record "Dimension Correction ori";
         Reply: JsonObject;
         EntryNo: Integer;
     begin
@@ -228,7 +234,7 @@ codeunit 98350 "Dim Corr Run Tst ori"
         Assert.AreEqual('Error', Reply.GetText('status'), 'Missing selection: ' + Format(Reply));
         Reply := Invoke(Enum::"Message Type ori"::"Dimensions.Correction.Run", StrSubstNo('{"selection":[{"target":"G/L Entry","entryNos":[%1]}],"changes":[{"code":"XNOPE","action":"remove"}],"reason":"r"}', EntryNo));
         Assert.AreEqual('PreconditionFailed', Reply.GetText('code'), 'All rows refused: ' + Format(Reply));
-        Assert.IsTrue(Correction.IsEmpty(), 'No log entry');
+        AssertNoCorrectionLogFromThisRun();
         Cleanup();
     end;
 
@@ -285,7 +291,22 @@ codeunit 98350 "Dim Corr Run Tst ori"
         Dimension: Record Dimension;
         DimensionValue: Record "Dimension Value";
         GeneralLedgerSetup: Record "General Ledger Setup";
+        Correction: Record "Dimension Correction ori";
     begin
+        if not CorrectionLogFloorSet then begin
+            Correction.Reset();
+            if Correction.FindLast() then
+                CorrectionLogFloor := Correction."Entry No."
+            else
+                CorrectionLogFloor := 0;
+            CorrectionLogFloorSet := true;
+        end;
+        if not LedgerSetupSaved then begin
+            GeneralLedgerSetup.Get();
+            SavedGlobalDim1Code := GeneralLedgerSetup."Global Dimension 1 Code";
+            SavedShortcutDim1Code := GeneralLedgerSetup."Shortcut Dimension 1 Code";
+            LedgerSetupSaved := true;
+        end;
         Cleanup();
         SetSetup(Threshold);
         InsertDimension(DimensionTok);
@@ -313,6 +334,7 @@ codeunit 98350 "Dim Corr Run Tst ori"
         AnalysisViewEntry: Record "Analysis View Entry";
         Correction: Record "Dimension Correction ori";
         CorrectionLine: Record "Dim. Correction Line ori";
+        GeneralLedgerSetup: Record "General Ledger Setup";
     begin
         GLEntry.SetFilter("Document No.", 'XDIMT*');
         GLEntry.DeleteAll(false);
@@ -324,8 +346,38 @@ codeunit 98350 "Dim Corr Run Tst ori"
         AnalysisViewEntry.DeleteAll(false);
         if AnalysisView.Get(ViewTok) then
             AnalysisView.Delete(false);
-        CorrectionLine.DeleteAll(false);
-        Correction.DeleteAll(false);
+        if CorrectionLogFloorSet then begin
+            CorrectionLine.SetFilter("Correction No.", '>%1', CorrectionLogFloor);
+            CorrectionLine.DeleteAll(false);
+            Correction.SetFilter("Entry No.", '>%1', CorrectionLogFloor);
+            Correction.DeleteAll(false);
+        end;
+        if LedgerSetupSaved then begin
+            GeneralLedgerSetup.Get();
+            GeneralLedgerSetup."Global Dimension 1 Code" := SavedGlobalDim1Code;
+            GeneralLedgerSetup."Shortcut Dimension 1 Code" := SavedShortcutDim1Code;
+            GeneralLedgerSetup.Modify(false);
+        end;
+    end;
+
+    local procedure AssertNoCorrectionLogFromThisRun()
+    var
+        Correction: Record "Dimension Correction ori";
+        CorrectionLine: Record "Dim. Correction Line ori";
+    begin
+        Correction.SetFilter("Entry No.", '>%1', CorrectionLogFloor);
+        Assert.AreEqual(0, Correction.Count(), 'No log entry from this run');
+        CorrectionLine.SetFilter("Correction No.", '>%1', CorrectionLogFloor);
+        Assert.AreEqual(0, CorrectionLine.Count(), 'No log lines from this run');
+    end;
+
+    local procedure AssertLedgerSetupRestored()
+    var
+        GeneralLedgerSetup: Record "General Ledger Setup";
+    begin
+        GeneralLedgerSetup.Get();
+        Assert.AreEqual(SavedGlobalDim1Code, GeneralLedgerSetup."Global Dimension 1 Code", 'Global dimension 1 restored');
+        Assert.AreEqual(SavedShortcutDim1Code, GeneralLedgerSetup."Shortcut Dimension 1 Code", 'Shortcut dimension 1 restored');
     end;
 
     local procedure SetSetup(Threshold: Integer)
