@@ -1,7 +1,7 @@
 namespace Origo.Bifrost.Dimensions;
 
 /// <summary>
-/// Full Bifrost Dimensions role. Includes the read role; grants Dimensions.Setup.Set, which writes only this app's setup and blocked list.
+/// Full Bifrost Dimensions role. Includes the read role; grants Dimensions.Setup.Set (this app's setup and blocked list) and Dimensions.Correction.Run (the correction log; the posted records through the writer codeunit's scoped permissions).
 /// </summary>
 permissionset 10076487 "BIFROST DIMFull ori"
 {
@@ -12,5 +12,11 @@ permissionset 10076487 "BIFROST DIMFull ori"
     Permissions =
         tabledata "Dimension Corr. Setup ori" = RIMD,
         tabledata "Dim. Corr. Blocked Dim. ori" = RIMD,
-        codeunit "Dim Setup Set Impl ori" = X;
+        tabledata "Dimension Correction ori" = RIMD,
+        tabledata "Dim. Correction Line ori" = RIMD,
+        table "Dimension Correction ori" = X,
+        table "Dim. Correction Line ori" = X,
+        codeunit "Dim Setup Set Impl ori" = X,
+        codeunit "Dim Corr Run Impl ori" = X,
+        codeunit "Dim Corr. Writer ori" = X;
 }

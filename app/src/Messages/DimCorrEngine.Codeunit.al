@@ -38,6 +38,7 @@ codeunit 10076501 "Dim Corr. Engine ori"
         TotalRefused: Dictionary of [Text, Integer];
         HashInput: TextBuilder;
         HeaderSets: List of [Integer];
+        RunRows: JsonArray;
         MaxRows: Integer;
         TooManyRows: Boolean;
         OwnDimensionsTok: Label 'own dimensions', Locked = true;
@@ -374,7 +375,36 @@ codeunit 10076501 "Dim Corr. Engine ori"
         end else
             Status := EvaluateRow(Row, RecRef, Fields, Descriptor, IsLine, OldSetId, TableName, KeyValues);
         Rows.Add(Row);
+        if Status = 'ok' then
+            AddRunRow(RecRef, TableName, KeyText, OldSetId, Row.GetInteger('newDimensionSetId'));
         Bump(TableName, Status);
+    end;
+
+    local procedure AddRunRow(var RecRef: RecordRef; TableName: Text; KeyText: Text; OldSetId: Integer; NewSetId: Integer)
+    var
+        RunRow: JsonObject;
+    begin
+        RunRow.Add('tableNo', RecRef.Number());
+        RunRow.Add('table', TableName);
+        RunRow.Add('systemId', Format(RecRef.Field(RecRef.SystemIdNo()).Value(), 0, 9));
+        RunRow.Add('key', KeyText);
+        RunRow.Add('oldSetId', OldSetId);
+        RunRow.Add('newSetId', NewSetId);
+        RunRows.Add(RunRow);
+    end;
+
+    /// <summary>Returns the rows with status ok of the last preview: {tableNo, table, systemId, key, oldSetId, newSetId}. Refused and skipped rows are never in it.</summary>
+    /// <returns>The rows a correction may write.</returns>
+    procedure GetRunRows(): JsonArray
+    begin
+        exit(RunRows);
+    end;
+
+    /// <summary>Returns the dimension codes the changes touch.</summary>
+    /// <returns>The codes, in the order they were sent.</returns>
+    procedure GetChangedCodes(): List of [Text]
+    begin
+        exit(ChangeCodes);
     end;
 
     local procedure EvaluateRow(var Row: JsonObject; var RecRef: RecordRef; Fields: Dictionary of [Text, Integer]; Descriptor: JsonObject; IsLine: Boolean; OldSetId: Integer; TableName: Text; KeyValues: JsonObject) Status: Text

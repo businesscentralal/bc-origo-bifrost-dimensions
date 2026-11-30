@@ -31,4 +31,10 @@ enumextension 10076491 "Dimensions Message Type ori" extends "Message Type ori"
         Caption = 'Dimensions.Correction.Preview', Locked = true;
         Implementation = "Msg Interface ori" = "Dim Corr Preview Impl ori", "Msg Discovery ori" = "Dim Corr Preview Impl ori", "Msg Contract ori" = "Dim Corr Preview Impl ori";
     }
+    /// <summary>Applies a previewed dimension correction in one transaction and records it in the correction log.</summary>
+    value(10076501; "Dimensions.Correction.Run")
+    {
+        Caption = 'Dimensions.Correction.Run', Locked = true;
+        Implementation = "Msg Interface ori" = "Dim Corr Run Impl ori", "Msg Discovery ori" = "Dim Corr Run Impl ori", "Msg Contract ori" = "Dim Corr Run Impl ori";
+    }
 }

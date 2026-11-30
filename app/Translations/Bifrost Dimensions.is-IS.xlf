@@ -21,6 +21,54 @@
           <note from="Developer" annotates="general" priority="2">is-IS=Víddarkóði</note>
           <note from="Xliff Generator" annotates="general" priority="3">Table Dim. Corr. Blocked Dim. ori - Field Dimension Code - Property Caption</note>
         </trans-unit>
+        <trans-unit id="Table 3741457942 - Property 2879900210" size-unit="char" translate="yes" xml:space="preserve">
+          <source>Dimension Correction Line</source>
+          <target>Lína víddaleiðréttingar</target>
+          <note from="Developer" annotates="general" priority="2">is-IS=Lína víddaleiðréttingar</note>
+          <note from="Xliff Generator" annotates="general" priority="3">Table Dim. Correction Line ori - Property Caption</note>
+        </trans-unit>
+        <trans-unit id="Table 3741457942 - Field 288470979 - Property 2879900210" size-unit="char" translate="yes" xml:space="preserve">
+          <source>Correction No.</source>
+          <target>Leiðréttingarnr.</target>
+          <note from="Developer" annotates="general" priority="2">is-IS=Leiðréttingarnr.</note>
+          <note from="Xliff Generator" annotates="general" priority="3">Table Dim. Correction Line ori - Field Correction No. - Property Caption</note>
+        </trans-unit>
+        <trans-unit id="Table 3741457942 - Field 3973833374 - Property 2879900210" size-unit="char" translate="yes" xml:space="preserve">
+          <source>Key Text</source>
+          <target>Lykiltexti</target>
+          <note from="Developer" annotates="general" priority="2">is-IS=Lykiltexti</note>
+          <note from="Xliff Generator" annotates="general" priority="3">Table Dim. Correction Line ori - Field Key Text - Property Caption</note>
+        </trans-unit>
+        <trans-unit id="Table 3741457942 - Field 3320823955 - Property 2879900210" size-unit="char" translate="yes" xml:space="preserve">
+          <source>Line No.</source>
+          <target>Línunr.</target>
+          <note from="Developer" annotates="general" priority="2">is-IS=Línunr.</note>
+          <note from="Xliff Generator" annotates="general" priority="3">Table Dim. Correction Line ori - Field Line No. - Property Caption</note>
+        </trans-unit>
+        <trans-unit id="Table 3741457942 - Field 934011877 - Property 2879900210" size-unit="char" translate="yes" xml:space="preserve">
+          <source>New Dimension Set ID</source>
+          <target>Nýtt víddarsett</target>
+          <note from="Developer" annotates="general" priority="2">is-IS=Nýtt víddarsett</note>
+          <note from="Xliff Generator" annotates="general" priority="3">Table Dim. Correction Line ori - Field New Dimension Set ID - Property Caption</note>
+        </trans-unit>
+        <trans-unit id="Table 3741457942 - Field 2794506724 - Property 2879900210" size-unit="char" translate="yes" xml:space="preserve">
+          <source>Old Dimension Set ID</source>
+          <target>Gamalt víddarsett</target>
+          <note from="Developer" annotates="general" priority="2">is-IS=Gamalt víddarsett</note>
+          <note from="Xliff Generator" annotates="general" priority="3">Table Dim. Correction Line ori - Field Old Dimension Set ID - Property Caption</note>
+        </trans-unit>
+        <trans-unit id="Table 3741457942 - Field 3793541599 - Property 2879900210" size-unit="char" translate="yes" xml:space="preserve">
+          <source>Record SystemId</source>
+          <target>SystemId færslu</target>
+          <note from="Developer" annotates="general" priority="2">is-IS=SystemId færslu</note>
+          <note from="Xliff Generator" annotates="general" priority="3">Table Dim. Correction Line ori - Field Record SystemId - Property Caption</note>
+        </trans-unit>
+        <trans-unit id="Table 3741457942 - Field 3017471043 - Property 2879900210" size-unit="char" translate="yes" xml:space="preserve">
+          <source>Table No.</source>
+          <target>Töflunr.</target>
+          <note from="Developer" annotates="general" priority="2">is-IS=Töflunr.</note>
+          <note from="Xliff Generator" annotates="general" priority="3">Table Dim. Correction Line ori - Field Table No. - Property Caption</note>
+        </trans-unit>
         <trans-unit id="Table 4144629979 - Property 2879900210" size-unit="char" translate="yes" xml:space="preserve">
           <source>Dimension Correction Setup</source>
           <target>Uppsetning víddaleiðréttinga</target>
@@ -56,6 +104,60 @@
           <target>Krefjast ástæðu</target>
           <note from="Developer" annotates="general" priority="2">is-IS=Krefjast ástæðu</note>
           <note from="Xliff Generator" annotates="general" priority="3">Table Dimension Corr. Setup ori - Field Require Reason - Property Caption</note>
+        </trans-unit>
+        <trans-unit id="Table 1285560286 - Property 2879900210" size-unit="char" translate="yes" xml:space="preserve">
+          <source>Dimension Correction</source>
+          <target>Víddaleiðrétting</target>
+          <note from="Developer" annotates="general" priority="2">is-IS=Víddaleiðrétting</note>
+          <note from="Xliff Generator" annotates="general" priority="3">Table Dimension Correction ori - Property Caption</note>
+        </trans-unit>
+        <trans-unit id="Table 1285560286 - Field 2570673311 - Property 2879900210" size-unit="char" translate="yes" xml:space="preserve">
+          <source>Created At</source>
+          <target>Stofnað</target>
+          <note from="Developer" annotates="general" priority="2">is-IS=Stofnað</note>
+          <note from="Xliff Generator" annotates="general" priority="3">Table Dimension Correction ori - Field Created At - Property Caption</note>
+        </trans-unit>
+        <trans-unit id="Table 1285560286 - Field 883711285 - Property 2879900210" size-unit="char" translate="yes" xml:space="preserve">
+          <source>Entry No.</source>
+          <target>Færslunr.</target>
+          <note from="Developer" annotates="general" priority="2">is-IS=Færslunr.</note>
+          <note from="Xliff Generator" annotates="general" priority="3">Table Dimension Correction ori - Field Entry No. - Property Caption</note>
+        </trans-unit>
+        <trans-unit id="Table 1285560286 - Field 2248886284 - Property 2879900210" size-unit="char" translate="yes" xml:space="preserve">
+          <source>Error</source>
+          <target>Villa</target>
+          <note from="Developer" annotates="general" priority="2">is-IS=Villa</note>
+          <note from="Xliff Generator" annotates="general" priority="3">Table Dimension Correction ori - Field Error - Property Caption</note>
+        </trans-unit>
+        <trans-unit id="Table 1285560286 - Field 3369789712 - Property 2879900210" size-unit="char" translate="yes" xml:space="preserve">
+          <source>Reason</source>
+          <target>Ástæða</target>
+          <note from="Developer" annotates="general" priority="2">is-IS=Ástæða</note>
+          <note from="Xliff Generator" annotates="general" priority="3">Table Dimension Correction ori - Field Reason - Property Caption</note>
+        </trans-unit>
+        <trans-unit id="Table 1285560286 - Field 1544179739 - Property 2879900210" size-unit="char" translate="yes" xml:space="preserve">
+          <source>Row Count</source>
+          <target>Fjöldi lína</target>
+          <note from="Developer" annotates="general" priority="2">is-IS=Fjöldi lína</note>
+          <note from="Xliff Generator" annotates="general" priority="3">Table Dimension Correction ori - Field Row Count - Property Caption</note>
+        </trans-unit>
+        <trans-unit id="Table 1285560286 - Field 2397723431 - Property 2879900210" size-unit="char" translate="yes" xml:space="preserve">
+          <source>Source</source>
+          <target>Uppruni</target>
+          <note from="Developer" annotates="general" priority="2">is-IS=Uppruni</note>
+          <note from="Xliff Generator" annotates="general" priority="3">Table Dimension Correction ori - Field Source - Property Caption</note>
+        </trans-unit>
+        <trans-unit id="Table 1285560286 - Field 513339096 - Property 2879900210" size-unit="char" translate="yes" xml:space="preserve">
+          <source>Status</source>
+          <target>Staða</target>
+          <note from="Developer" annotates="general" priority="2">is-IS=Staða</note>
+          <note from="Xliff Generator" annotates="general" priority="3">Table Dimension Correction ori - Field Status - Property Caption</note>
+        </trans-unit>
+        <trans-unit id="Table 1285560286 - Field 2708250016 - Property 2879900210" size-unit="char" translate="yes" xml:space="preserve">
+          <source>User ID</source>
+          <target>Notandakenni</target>
+          <note from="Developer" annotates="general" priority="2">is-IS=Notandakenni</note>
+          <note from="Xliff Generator" annotates="general" priority="3">Table Dimension Correction ori - Field User ID - Property Caption</note>
         </trans-unit>
         <trans-unit id="Codeunit 234602278 - NamedType 1917114355" size-unit="char" translate="yes" xml:space="preserve">
           <source>Each change needs code, action "set" or "remove", and a value when the action is set.</source>
@@ -177,6 +279,84 @@
           <note from="Developer" annotates="general" priority="2">is-IS=þrengdu valið</note>
           <note from="Xliff Generator" annotates="general" priority="3">Codeunit Dim Corr Preview Impl ori - NamedType TooManyNextLbl</note>
         </trans-unit>
+        <trans-unit id="Codeunit 346385187 - NamedType 3569966352" maxwidth="250" size-unit="char" translate="yes" xml:space="preserve">
+          <source>Applies a previewed dimension correction to posted entries and documents in one transaction and records it in the correction log. Undoable.</source>
+          <target>Framkvæmir forskoðaða víddaleiðréttingu á bókuðum færslum og skjölum í einni færslu og skráir hana í leiðréttingarskrána. Hægt að afturkalla.</target>
+          <note from="Developer" annotates="general" priority="2">is-IS=Framkvæmir forskoðaða víddaleiðréttingu á bókuðum færslum og skjölum í einni færslu og skráir hana í leiðréttingarskrána. Hægt að afturkalla.</note>
+          <note from="Xliff Generator" annotates="general" priority="3">Codeunit Dim Corr Run Impl ori - NamedType DescriptionLbl</note>
+        </trans-unit>
+        <trans-unit id="Codeunit 346385187 - NamedType 1290244428" size-unit="char" translate="yes" xml:space="preserve">
+          <source>dimension correction, run correction, apply dimension change, correct dimensions, change department, correction log, posted documents, analysis views</source>
+          <target>víddaleiðrétting, framkvæma leiðréttingu, breyta víddum, leiðrétta víddir, breyta deild, leiðréttingarskrá, bókuð skjöl, greiningarsýnir</target>
+          <note from="Developer" annotates="general" priority="2">is-IS=víddaleiðrétting, framkvæma leiðréttingu, breyta víddum, leiðrétta víddir, breyta deild, leiðréttingarskrá, bókuð skjöl, greiningarsýnir</note>
+          <note from="Xliff Generator" annotates="general" priority="3">Codeunit Dim Corr Run Impl ori - NamedType KeywordsLbl</note>
+        </trans-unit>
+        <trans-unit id="Codeunit 346385187 - NamedType 2344026547" size-unit="char" translate="yes" xml:space="preserve">
+          <source>Submit to POST /queues with the same selection, changes and reason as Dimensions.Correction.Preview, and the previewToken from it. The preview is recomputed; if the token no longer matches (any row's Dimension Set ID changed) the call is refused with PreconditionFailed and nextStep "preview again". Only rows with status ok are written; skipped and refused rows never are. One correction is one transaction: any error rolls everything back and names the row. The correction is logged (correctionNo). When a G/L Entry was corrected, analysis views that include a changed dimension are rebuilt and listed in analysisViews. More ok rows than the setup's backgroundThreshold are refused with PreconditionFailed; background runs come with story D4.</source>
+          <target>Sendist á POST /queues með sama selection, changes og reason og í Dimensions.Correction.Preview og previewToken þaðan. Forskoðunin er endurreiknuð; ef lykillinn passar ekki lengur (víddarsett einhverrar línu breyttist) er kallinu hafnað með PreconditionFailed og nextStep "preview again". Aðeins línur með stöðuna ok eru skrifaðar; sniðgengnar og hafnaðar línur aldrei. Ein leiðrétting er ein færsla: öll villa afturkallar allt og nefnir línuna. Leiðréttingin er skráð (correctionNo). Þegar G/L Entry var leiðrétt eru greiningarsýnir sem innihalda breytta vídd endurbyggðar og taldar upp í analysisViews. Fleiri ok línur en backgroundThreshold í uppsetningu er hafnað með PreconditionFailed; bakgrunnskeyrslur koma með sögu D4.</target>
+          <note from="Developer" annotates="general" priority="2">is-IS=Sendist á POST /queues með sama selection, changes og reason og í Dimensions.Correction.Preview og previewToken þaðan. Forskoðunin er endurreiknuð; ef lykillinn passar ekki lengur (víddarsett einhverrar línu breyttist) er kallinu hafnað með PreconditionFailed og nextStep "preview again". Aðeins línur með stöðuna ok eru skrifaðar; sniðgengnar og hafnaðar línur aldrei. Ein leiðrétting er ein færsla: öll villa afturkallar allt og nefnir línuna. Leiðréttingin er skráð (correctionNo). Þegar G/L Entry var leiðrétt eru greiningarsýnir sem innihalda breytta vídd endurbyggðar og taldar upp í analysisViews. Fleiri ok línur en backgroundThreshold í uppsetningu er hafnað með PreconditionFailed; bakgrunnskeyrslur koma með sögu D4.</note>
+          <note from="Xliff Generator" annotates="general" priority="3">Codeunit Dim Corr Run Impl ori - NamedType NotesLbl</note>
+        </trans-unit>
+        <trans-unit id="Codeunit 346385187 - NamedType 1000175713" size-unit="char" translate="yes" xml:space="preserve">
+          <source>No row can be corrected: every row is skipped or refused.</source>
+          <target>Engin lína er leiðréttanleg: allar línur eru sniðgengnar eða hafnað.</target>
+          <note from="Developer" annotates="general" priority="2">is-IS=Engin lína er leiðréttanleg: allar línur eru sniðgengnar eða hafnað.</note>
+          <note from="Xliff Generator" annotates="general" priority="3">Codeunit Dim Corr Run Impl ori - NamedType NothingLbl</note>
+        </trans-unit>
+        <trans-unit id="Codeunit 346385187 - NamedType 635097044" size-unit="char" translate="yes" xml:space="preserve">
+          <source>preview again, and change the selection or the changes</source>
+          <target>forskoðaðu aftur og breyttu valinu eða breytingunum</target>
+          <note from="Developer" annotates="general" priority="2">is-IS=forskoðaðu aftur og breyttu valinu eða breytingunum</note>
+          <note from="Xliff Generator" annotates="general" priority="3">Codeunit Dim Corr Run Impl ori - NamedType NothingNextLbl</note>
+        </trans-unit>
+        <trans-unit id="Codeunit 346385187 - NamedType 2163047340" size-unit="char" translate="yes" xml:space="preserve">
+          <source>preview again</source>
+          <target>forskoðaðu aftur</target>
+          <note from="Developer" annotates="general" priority="2">is-IS=forskoðaðu aftur</note>
+          <note from="Xliff Generator" annotates="general" priority="3">Codeunit Dim Corr Run Impl ori - NamedType PreviewAgainLbl</note>
+        </trans-unit>
+        <trans-unit id="Codeunit 346385187 - NamedType 1933695303" size-unit="char" translate="yes" xml:space="preserve">
+          <source>The previewToken no longer matches: a selected row's dimension set changed, or the selection or changes differ from the preview.</source>
+          <target>previewToken passar ekki lengur: víddarsett valinnar línu breyttist, eða valið eða breytingarnar eru ekki þær sömu og í forskoðun.</target>
+          <note from="Developer" annotates="general" priority="2">is-IS=previewToken passar ekki lengur: víddarsett valinnar línu breyttist, eða valið eða breytingarnar eru ekki þær sömu og í forskoðun.</note>
+          <note from="Xliff Generator" annotates="general" priority="3">Codeunit Dim Corr Run Impl ori - NamedType StaleLbl</note>
+        </trans-unit>
+        <trans-unit id="Codeunit 346385187 - NamedType 2144032519" size-unit="char" translate="yes" xml:space="preserve">
+          <source>%1 rows would be corrected, more than the background threshold of %2.</source>
+          <target>%1 línur yrðu leiðréttar, fleiri en bakgrunnsmörkin %2.</target>
+          <note from="Developer" annotates="general" priority="2">%1 = rows, %2 = threshold; is-IS=%1 línur yrðu leiðréttar, fleiri en bakgrunnsmörkin %2.</note>
+          <note from="Xliff Generator" annotates="general" priority="3">Codeunit Dim Corr Run Impl ori - NamedType ThresholdLbl</note>
+        </trans-unit>
+        <trans-unit id="Codeunit 346385187 - NamedType 2673871294" size-unit="char" translate="yes" xml:space="preserve">
+          <source>Run it in the background (background runs are added by story D4), or narrow the selection, or raise backgroundThreshold with Dimensions.Setup.Set.</source>
+          <target>Keyrðu það í bakgrunni (bakgrunnskeyrslur koma með sögu D4), eða þrengdu valið, eða hækkaðu backgroundThreshold með Dimensions.Setup.Set.</target>
+          <note from="Developer" annotates="general" priority="2">is-IS=Keyrðu það í bakgrunni (bakgrunnskeyrslur koma með sögu D4), eða þrengdu valið, eða hækkaðu backgroundThreshold með Dimensions.Setup.Set.</note>
+          <note from="Xliff Generator" annotates="general" priority="3">Codeunit Dim Corr Run Impl ori - NamedType ThresholdNextLbl</note>
+        </trans-unit>
+        <trans-unit id="Codeunit 346385187 - NamedType 3466951254" size-unit="char" translate="yes" xml:space="preserve">
+          <source>previewToken has the wrong type.</source>
+          <target>previewToken er af röngu tagi.</target>
+          <note from="Developer" annotates="general" priority="2">is-IS=previewToken er af röngu tagi.</note>
+          <note from="Xliff Generator" annotates="general" priority="3">Codeunit Dim Corr Run Impl ori - NamedType TokenFormatLbl</note>
+        </trans-unit>
+        <trans-unit id="Codeunit 346385187 - NamedType 1188054527" size-unit="char" translate="yes" xml:space="preserve">
+          <source>Send previewToken as the text returned by Dimensions.Correction.Preview.</source>
+          <target>Sendu previewToken sem textann úr Dimensions.Correction.Preview.</target>
+          <note from="Developer" annotates="general" priority="2">is-IS=Sendu previewToken sem textann úr Dimensions.Correction.Preview.</note>
+          <note from="Xliff Generator" annotates="general" priority="3">Codeunit Dim Corr Run Impl ori - NamedType TokenFormatNextLbl</note>
+        </trans-unit>
+        <trans-unit id="Codeunit 346385187 - NamedType 561129367" size-unit="char" translate="yes" xml:space="preserve">
+          <source>The selection has more than %1 rows.</source>
+          <target>Valið inniheldur fleiri en %1 línur.</target>
+          <note from="Developer" annotates="general" priority="2">%1 = rows; is-IS=Valið inniheldur fleiri en %1 línur.</note>
+          <note from="Xliff Generator" annotates="general" priority="3">Codeunit Dim Corr Run Impl ori - NamedType TooManyLbl</note>
+        </trans-unit>
+        <trans-unit id="Codeunit 346385187 - NamedType 891934670" size-unit="char" translate="yes" xml:space="preserve">
+          <source>narrow the selection</source>
+          <target>þrengdu valið</target>
+          <note from="Developer" annotates="general" priority="2">is-IS=þrengdu valið</note>
+          <note from="Xliff Generator" annotates="general" priority="3">Codeunit Dim Corr Run Impl ori - NamedType TooManyNextLbl</note>
+        </trans-unit>
         <trans-unit id="Codeunit 390213292 - NamedType 2483530765" size-unit="char" translate="yes" xml:space="preserve">
           <source>The new dimension set breaks the dimension combination rules: %1</source>
           <target>Nýja víddarsettið brýtur reglur um víddasamsetningar: %1</target>
@@ -284,6 +464,18 @@
           <target>Notaðu gildiskóða úr víddargildum þeirrar víddar.</target>
           <note from="Developer" annotates="general" priority="2">is-IS=Notaðu gildiskóða úr víddargildum þeirrar víddar.</note>
           <note from="Xliff Generator" annotates="general" priority="3">Codeunit Dim Corr. Engine ori - NamedType ValueUnknownNextLbl</note>
+        </trans-unit>
+        <trans-unit id="Codeunit 3377000219 - NamedType 4280167160" size-unit="char" translate="yes" xml:space="preserve">
+          <source>The correction failed on %1 %2: %3</source>
+          <target>Leiðréttingin mistókst á %1 %2: %3</target>
+          <note from="Developer" annotates="general" priority="2">%1 = table, %2 = key, %3 = the error; is-IS=Leiðréttingin mistókst á %1 %2: %3</note>
+          <note from="Xliff Generator" annotates="general" priority="3">Codeunit Dim Corr. Writer ori - NamedType RowFailedErr</note>
+        </trans-unit>
+        <trans-unit id="Codeunit 3377000219 - NamedType 4075761013" size-unit="char" translate="yes" xml:space="preserve">
+          <source>The record %1 %2 no longer exists.</source>
+          <target>Færslan %1 %2 er ekki lengur til.</target>
+          <note from="Developer" annotates="general" priority="2">%1 = table, %2 = key; is-IS=Færslan %1 %2 er ekki lengur til.</note>
+          <note from="Xliff Generator" annotates="general" priority="3">Codeunit Dim Corr. Writer ori - NamedType RowMissingErr</note>
         </trans-unit>
         <trans-unit id="Codeunit 2226477007 - Method 1027590672 - NamedType 1290244428" size-unit="char" translate="yes" xml:space="preserve">
           <source>dimension correction setup, read dimension settings, blocked dimensions, background threshold, require reason</source>
@@ -482,6 +674,30 @@
           <target>Markmiðið er ekki studd tafla. Gild markmið: %1.</target>
           <note from="Developer" annotates="general" priority="2">%1 = comma separated registry names; is-IS=Markmiðið er ekki studd tafla. Gild markmið: %1.</note>
           <note from="Xliff Generator" annotates="general" priority="3">Codeunit Dimensions Find Impl ori - NamedType TargetUnknownLbl</note>
+        </trans-unit>
+        <trans-unit id="Enum 3324397316 - EnumValue 3665605423 - Property 2879900210" size-unit="char" translate="yes" xml:space="preserve">
+          <source>Completed</source>
+          <target>Lokið</target>
+          <note from="Developer" annotates="general" priority="2">is-IS=Lokið</note>
+          <note from="Xliff Generator" annotates="general" priority="3">Enum Dim. Correction Status ori - EnumValue Completed - Property Caption</note>
+        </trans-unit>
+        <trans-unit id="Enum 3324397316 - EnumValue 3826689261 - Property 2879900210" size-unit="char" translate="yes" xml:space="preserve">
+          <source>Failed</source>
+          <target>Mistókst</target>
+          <note from="Developer" annotates="general" priority="2">is-IS=Mistókst</note>
+          <note from="Xliff Generator" annotates="general" priority="3">Enum Dim. Correction Status ori - EnumValue Failed - Property Caption</note>
+        </trans-unit>
+        <trans-unit id="Enum 3324397316 - EnumValue 1752522425 - Property 2879900210" size-unit="char" translate="yes" xml:space="preserve">
+          <source>Running</source>
+          <target>Í keyrslu</target>
+          <note from="Developer" annotates="general" priority="2">is-IS=Í keyrslu</note>
+          <note from="Xliff Generator" annotates="general" priority="3">Enum Dim. Correction Status ori - EnumValue Running - Property Caption</note>
+        </trans-unit>
+        <trans-unit id="Enum 3324397316 - EnumValue 4118370845 - Property 2879900210" size-unit="char" translate="yes" xml:space="preserve">
+          <source>Undone</source>
+          <target>Afturkallað</target>
+          <note from="Developer" annotates="general" priority="2">is-IS=Afturkallað</note>
+          <note from="Xliff Generator" annotates="general" priority="3">Enum Dim. Correction Status ori - EnumValue Undone - Property Caption</note>
         </trans-unit>
         <trans-unit id="PermissionSet 2287228733 - Property 2879900210" maxwidth="30" size-unit="char" translate="yes" xml:space="preserve">
           <source>Bifrost Dimensions</source>
