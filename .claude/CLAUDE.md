@@ -34,7 +34,15 @@ Tests: 98300-98399
 | Codeunit | 10076500 | Dim Corr Preview Impl ori |
 | Codeunit | 10076501 | Dim Corr. Engine ori |
 | Enum value | 10076500 | Dimensions.Correction.Preview |
+| Table | 10076510 | Dimension Correction ori (correction log) |
+| Table | 10076511 | Dim. Correction Line ori |
+| Enum | 10076512 | Dim. Correction Status ori |
+| Codeunit | 10076513 | Dim Corr Run Impl ori |
+| Codeunit | 10076514 | Dim Corr. Writer ori |
+| Enum value | 10076501 | Dimensions.Correction.Run |
 | Test codeunit | 98330 | Dim Corr Preview Tst ori |
+| Test codeunit | 98350 | Dim Corr Run Tst ori |
+| Test codeunit | 98351 | Dim Corr Fail Sub ori (manual subscriber that injects a mid-run error) |
 | Test codeunit | 98300 | Dimensions Scaffold Tst ori |
 | Test codeunit | 98320 | Dim Setup Msg Tst ori |
 | Test permission set | 98301 | Dim Setup Test ori |

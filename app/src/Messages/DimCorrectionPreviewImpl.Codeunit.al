@@ -17,6 +17,7 @@ codeunit 10076500 "Dim Corr Preview Impl ori" implements "Msg Interface ori", "M
         Selection: JsonArray;
         Changes: JsonArray;
         MaxRows: Integer;
+        ReasonText: Text;
         DescriptionLbl: Label 'Previews a dimension correction on posted entries and documents: cascade, validation, new dimension sets and a preview token. Nothing is corrected.', MaxLength = 250, Comment = 'is-IS=Forskoðar víddaleiðréttingu á bókuðum færslum og skjölum: dreifingu, sannprófun, ný víddarsett og forskoðunarlykil. Engu er breytt.';
         KeywordsLbl: Label 'dimension correction preview, correct dimensions, change department, remove dimension, posted documents, validation, cascade, preview token', Comment = 'is-IS=forskoðun víddaleiðréttingar, leiðrétta víddir, breyta deild, fjarlægja vídd, bókuð skjöl, sannprófun, dreifing, forskoðunarlykill, víddaleiðrétting';
         NotesLbl: Label 'Submit to POST /queues. Nothing is corrected: only Dimension Set records may be created. A header selection cascades to its lines and, for a documentNo selection, to the ledger entries of that document, only where their dimension set equals the header''s original set; others are skipped with reason "own dimensions". reason is required when the setup says so (Dimensions.Setup.Get). The previewToken is a hash of the selection, the changes and every row''s Dimension Set ID and expires after 30 minutes; above maxRows (default 5000) the call is refused.', Comment = 'is-IS=Sendist á POST /queues. Engu er leiðrétt: aðeins víddarsett geta orðið til. Val á hausi dreifist á línur hans og, við val á documentNo, á færslur skjalsins, aðeins þar sem víddarsettið er það sama og upprunalegt sett hauss; aðrar eru sniðgengnar með ástæðunni "own dimensions". reason er skylda ef uppsetningin krefst þess (Dimensions.Setup.Get). previewToken er hakk af valinu, breytingunum og víddarsetti hverrar línu og rennur út eftir 30 mínútur; yfir maxRows (sjálfgefið 5000) er kallinu hafnað.';
@@ -89,6 +90,8 @@ codeunit 10076500 "Dim Corr Preview Impl ori" implements "Msg Interface ori", "M
     var
         Response: JsonObject;
     begin
+        if not ReadMaxRowsParameter(Argument) then
+            exit;
         if not ReadRequest(Argument) then
             exit;
         if not Engine.Preview(Selection, Changes, MaxRows, Response) then begin
@@ -100,7 +103,36 @@ codeunit 10076500 "Dim Corr Preview Impl ori" implements "Msg Interface ori", "M
         Argument."Content Type" := Argument.GetContentTypeJson();
     end;
 
-    local procedure ReadRequest(var Argument: Record "Message Argument ori"): Boolean
+    local procedure ReadMaxRowsParameter(var Argument: Record "Message Argument ori"): Boolean
+    var
+        Request: JsonObject;
+        Token: JsonToken;
+    begin
+        MaxRows := 5000;
+        Request := Argument.GetRequestJson();
+        if Request.Get('maxRows', Token) then
+            if not ReadMaxRows(Token) then begin
+                Argument.RespondWithError(Enum::"Bifrost Error Code ori"::InvalidParameter, MaxRowsLbl, 'maxRows', '', '', MaxRowsNextLbl);
+                exit(false);
+            end;
+        exit(true);
+    end;
+
+    /// <summary>Returns what ReadRequest parsed, so Dimensions.Correction.Run reads the same request the same way.</summary>
+    /// <param name="SelectionOut">The normalized selection.</param>
+    /// <param name="ChangesOut">The normalized changes.</param>
+    /// <param name="ReasonOut">The reason text, empty when none was sent.</param>
+    procedure GetParsed(var SelectionOut: JsonArray; var ChangesOut: JsonArray; var ReasonOut: Text)
+    begin
+        SelectionOut := Selection;
+        ChangesOut := Changes;
+        ReasonOut := ReasonText;
+    end;
+
+    /// <summary>Validates the request parameters shared by Preview and Run; answers the typed error itself.</summary>
+    /// <param name="Argument">Request and response envelope.</param>
+    /// <returns>True when selection, changes and reason are valid.</returns>
+    procedure ReadRequest(var Argument: Record "Message Argument ori"): Boolean
     var
         Setup: Record "Dimension Corr. Setup ori";
         Request: JsonObject;
@@ -108,12 +140,6 @@ codeunit 10076500 "Dim Corr Preview Impl ori" implements "Msg Interface ori", "M
         Reason: Text;
     begin
         Request := Argument.GetRequestJson();
-        MaxRows := 5000;
-        if Request.Get('maxRows', Token) then
-            if not ReadMaxRows(Token) then begin
-                Argument.RespondWithError(Enum::"Bifrost Error Code ori"::InvalidParameter, MaxRowsLbl, 'maxRows', '', '', MaxRowsNextLbl);
-                exit(false);
-            end;
         if not Request.Get('selection', Token) then begin
             Argument.RespondWithError(Enum::"Bifrost Error Code ori"::MissingParameter, SelectionMissingLbl, 'selection', '', '', SelectionNextLbl);
             exit(false);
@@ -139,6 +165,7 @@ codeunit 10076500 "Dim Corr Preview Impl ori" implements "Msg Interface ori", "M
                 Argument.RespondWithError(Enum::"Bifrost Error Code ori"::InvalidParameterFormat, StrSubstNo(FormatLbl, 'reason'), 'reason', '', '', FormatNextLbl);
                 exit(false);
             end;
+        ReasonText := Reason;
         Setup.ReadIsolation := IsolationLevel::ReadCommitted;
         Setup.GetOrDefault();
         if Setup."Require Reason" and (DelChr(Reason, '<>', ' ') = '') then begin
