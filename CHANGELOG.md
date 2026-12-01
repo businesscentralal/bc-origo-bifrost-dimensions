@@ -5,6 +5,7 @@ All notable changes to Bifrost Dimensions are documented here.
 ## [Unreleased]
 
 ### Fixed
+- Clarified Run help: synchronous failures roll back the correction; failed background runs retain completed batches and their log lines.
 - Codeunit 98350 restores the previous General Ledger Setup global and shortcut dimension codes, and it deletes only the correction-log rows created by that run.
 - Ordered the permission-test variables in codeunit 98320 to remove CodeCop warning AA0021.
 - Setup messages read Microsoft dimension tables through scoped indirect permissions without extending foreign table grants. Threshold numbers outside the Decimal range return `InvalidParameterFormat` without saving changes.
