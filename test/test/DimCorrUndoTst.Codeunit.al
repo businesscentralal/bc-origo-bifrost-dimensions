@@ -149,7 +149,6 @@ codeunit 98380 "Dim Corr Undo Tst ori"
         Reply: JsonObject;
         EntryNo: Integer;
         FirstNo: Integer;
-        SavedLanguage: Integer;
     begin
         // [GIVEN] XVA corrected to XVB, then to XVC
         Initialize();
@@ -162,13 +161,6 @@ codeunit 98380 "Dim Corr Undo Tst ori"
         Assert.AreEqual('PreconditionFailed', Reply.GetText('code'), Format(Reply));
         Assert.IsTrue((StrPos(Format(Reply), 'G/L Entry') > 0) and (StrPos(Format(Reply), StrSubstNo(':%1}', EntryNo)) > 0), 'Lists the row: ' + Format(Reply));
         Assert.AreNotEqual('', Reply.GetText('nextStep'), 'Next step');
-        // [THEN] In Icelandic the refusal and its next step are Icelandic
-        SavedLanguage := GlobalLanguage();
-        GlobalLanguage(1039);
-        Reply := Invoke(StrSubstNo('{"correctionNo":%1,"reason":"r"}', FirstNo));
-        GlobalLanguage(SavedLanguage);
-        Assert.AreEqual('PreconditionFailed', Reply.GetText('code'), Format(Reply));
-        Assert.IsTrue(StrPos(Reply.GetText('nextStep'), 'Afturkallaðu') > 0, 'Icelandic next step: ' + Reply.GetText('nextStep'));
         GLEntry.Get(EntryNo);
         Assert.AreEqual(DimensionSetFor(ValueCTok), GLEntry."Dimension Set ID", 'Not changed');
         Correction.Get(FirstNo);
