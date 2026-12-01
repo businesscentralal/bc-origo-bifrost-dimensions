@@ -16,15 +16,15 @@ codeunit 10076513 "Dim Corr Run Impl ori" implements "Msg Interface ori", "Msg D
 
     var
         Registry: Codeunit "Dim Target Registry ori";
-        DescriptionLbl: Label 'Applies a previewed dimension correction to posted entries and documents in one transaction and records it in the correction log. Undoable.', MaxLength = 250, Comment = 'is-IS=Framkvæmir forskoðaða víddaleiðréttingu á bókuðum færslum og skjölum í einni færslu og skráir hana í leiðréttingarskrána. Hægt að afturkalla.';
+        DescriptionLbl: Label 'Applies a previewed dimension correction to posted entries and documents and records it in the correction log. Large ones run in the background. Undoable.', MaxLength = 250, Comment = 'is-IS=Framkvæmir forskoðaða víddaleiðréttingu á bókuðum færslum og skjölum og skráir hana í leiðréttingarskrána. Stórar keyrast í bakgrunni. Hægt að afturkalla.';
         KeywordsLbl: Label 'dimension correction, run correction, apply dimension change, correct dimensions, change department, correction log, posted documents, analysis views', Comment = 'is-IS=víddaleiðrétting, framkvæma leiðréttingu, breyta víddum, leiðrétta víddir, breyta deild, leiðréttingarskrá, bókuð skjöl, greiningarsýnir';
-        NotesLbl: Label 'Submit to POST /queues with the same selection, changes and reason as Dimensions.Correction.Preview, and the previewToken from it. The preview is recomputed; if the token no longer matches (any row''s Dimension Set ID changed) the call is refused with PreconditionFailed and nextStep "preview again". Only rows with status ok are written; skipped and refused rows never are. One correction is one transaction: any error rolls everything back and names the row. The correction is logged (correctionNo). When a G/L Entry was corrected, analysis views that include a changed dimension are rebuilt and listed in analysisViews. More ok rows than the setup''s backgroundThreshold are refused with PreconditionFailed; background runs come with story D4.', Comment = 'is-IS=Sendist á POST /queues með sama selection, changes og reason og í Dimensions.Correction.Preview og previewToken þaðan. Forskoðunin er endurreiknuð; ef lykillinn passar ekki lengur (víddarsett einhverrar línu breyttist) er kallinu hafnað með PreconditionFailed og nextStep "preview again". Aðeins línur með stöðuna ok eru skrifaðar; sniðgengnar og hafnaðar línur aldrei. Ein leiðrétting er ein færsla: öll villa afturkallar allt og nefnir línuna. Leiðréttingin er skráð (correctionNo). Þegar G/L Entry var leiðrétt eru greiningarsýnir sem innihalda breytta vídd endurbyggðar og taldar upp í analysisViews. Fleiri ok línur en backgroundThreshold í uppsetningu er hafnað með PreconditionFailed; bakgrunnskeyrslur koma með sögu D4.';
+        NotesLbl: Label 'Submit to POST /queues with the same selection, changes and reason as Dimensions.Correction.Preview, and the previewToken from it. The preview is recomputed; if the token no longer matches (any row''s Dimension Set ID changed) the call is refused with PreconditionFailed and nextStep "preview again". Only rows with status ok are written; skipped and refused rows never are. One correction is one transaction: any error rolls everything back and names the row. The correction is logged (correctionNo). When a G/L Entry was corrected, analysis views that include a changed dimension are rebuilt and listed in analysisViews. More ok rows than the setup''s backgroundThreshold are run in the background: the correction is logged with status Running, a background task writes it in batches of 500 rows (each batch committed with its own log lines) and the response returns correctionNo and status "Running" at once. Follow it with Dimensions.Correction.Get; it ends Completed, or Failed with the error, and the batches written before a failure stay logged so Undo can restore them. A background run reports no analysisViews; the views that include a changed dimension are rebuilt when it completes.', Comment = 'is-IS=Sendist á POST /queues með sama selection, changes og reason og í Dimensions.Correction.Preview og previewToken þaðan. Forskoðunin er endurreiknuð; ef lykillinn passar ekki lengur (víddarsett einhverrar línu breyttist) er kallinu hafnað með PreconditionFailed og nextStep "preview again". Aðeins línur með stöðuna ok eru skrifaðar; sniðgengnar og hafnaðar línur aldrei. Ein leiðrétting er ein færsla: öll villa afturkallar allt og nefnir línuna. Leiðréttingin er skráð (correctionNo). Þegar G/L Entry var leiðrétt eru greiningarsýnir sem innihalda breytta vídd endurbyggðar og taldar upp í analysisViews. Fleiri ok línur en backgroundThreshold í uppsetningu eru keyrðar í bakgrunni: leiðréttingin er skráð með stöðuna Running, bakgrunnsverk skrifar hana í lotum með 500 línum (hver lota er vistuð með eigin skráarlínum) og svarið skilar strax correctionNo og status "Running". Fylgstu með með Dimensions.Correction.Get; hún endar sem Completed, eða Failed með villunni, og lotur sem voru skrifaðar fyrir bilun haldast skráðar svo Undo geti endurheimt þær. Bakgrunnskeyrsla skilar ekki analysisViews; greiningarsýnir sem innihalda breytta vídd eru endurbyggðar þegar henni lýkur.';
         PreviewAgainLbl: Label 'preview again', Comment = 'is-IS=forskoðaðu aftur';
         StaleLbl: Label 'The previewToken no longer matches: a selected row''s dimension set changed, or the selection or changes differ from the preview.', Comment = 'is-IS=previewToken passar ekki lengur: víddarsett valinnar línu breyttist, eða valið eða breytingarnar eru ekki þær sömu og í forskoðun.';
         NothingLbl: Label 'No row can be corrected: every row is skipped or refused.', Comment = 'is-IS=Engin lína er leiðréttanleg: allar línur eru sniðgengnar eða hafnað.';
         NothingNextLbl: Label 'preview again, and change the selection or the changes', Comment = 'is-IS=forskoðaðu aftur og breyttu valinu eða breytingunum';
-        ThresholdLbl: Label '%1 rows would be corrected, more than the background threshold of %2.', Comment = '%1 = rows, %2 = threshold; is-IS=%1 línur yrðu leiðréttar, fleiri en bakgrunnsmörkin %2.';
-        ThresholdNextLbl: Label 'Run it in the background (background runs are added by story D4), or narrow the selection, or raise backgroundThreshold with Dimensions.Setup.Set.', Comment = 'is-IS=Keyrðu það í bakgrunni (bakgrunnskeyrslur koma með sögu D4), eða þrengdu valið, eða hækkaðu backgroundThreshold með Dimensions.Setup.Set.';
+        NoTaskLbl: Label '%1 rows would be corrected in the background, but background tasks cannot be created in this session.', Comment = '%1 = rows; is-IS=%1 línur yrðu leiðréttar í bakgrunni, en ekki er hægt að stofna bakgrunnsverk í þessari lotu.';
+        NoTaskNextLbl: Label 'Narrow the selection to at most the background threshold, or raise backgroundThreshold with Dimensions.Setup.Set.', Comment = 'is-IS=Þrengdu valið niður í í mesta lagi bakgrunnsmörkin, eða hækkaðu backgroundThreshold með Dimensions.Setup.Set.';
         TooManyLbl: Label 'The selection has more than %1 rows.', Comment = '%1 = rows; is-IS=Valið inniheldur fleiri en %1 línur.';
         TooManyNextLbl: Label 'narrow the selection', Comment = 'is-IS=þrengdu valið';
         TokenFormatLbl: Label 'previewToken has the wrong type.', Comment = 'is-IS=previewToken er af röngu tagi.';
@@ -126,13 +126,60 @@ codeunit 10076513 "Dim Corr Run Impl ori" implements "Msg Interface ori", "Msg D
         Setup.ReadIsolation := IsolationLevel::ReadCommitted;
         Setup.GetOrDefault();
         if OkCount > Setup."Background Threshold" then begin
-            Argument.RespondWithError(Enum::"Bifrost Error Code ori"::PreconditionFailed, StrSubstNo(ThresholdLbl, OkCount, Setup."Background Threshold"), 'selection', '', '', ThresholdNextLbl);
+            StartBackground(Argument, Selection, Changes, Preview, CopyStr(Reason, 1, MaxStrLen(Correction.Reason)), OkCount);
             exit;
         end;
         Writer.Setup(Engine.GetRunRows(), Engine.GetChangedCodes(), OkCount, CopyStr(Reason, 1, MaxStrLen(Correction.Reason)), CopyStr(Argument.GetMessageTypeName() + ' ' + Format(Argument.GetInvocationSource()), 1, MaxStrLen(Correction.Source)));
         Writer.Run();
         Argument.SetResponseJson(BuildResponse(Writer.GetCorrectionNo(), Preview, Writer));
         Argument."Content Type" := Argument.GetContentTypeJson();
+    end;
+
+    local procedure StartBackground(var Argument: Record "Message Argument ori"; Selection: JsonArray; Changes: JsonArray; Preview: JsonObject; Reason: Text[250]; OkCount: Integer)
+    var
+        Correction: Record "Dimension Correction ori";
+        Request: JsonObject;
+        Response: JsonObject;
+        Stream: OutStream;
+        TaskId: Guid;
+        Skip: Boolean;
+    begin
+        OnBeforeScheduleTask(Skip);
+        if not Skip then
+            if not TaskScheduler.CanCreateTask() then begin
+                Argument.RespondWithError(Enum::"Bifrost Error Code ori"::PreconditionFailed, StrSubstNo(NoTaskLbl, OkCount), 'selection', '', '', NoTaskNextLbl);
+                exit;
+            end;
+        Request.Add('selection', Selection);
+        Request.Add('changes', Changes);
+        Request.Add('previewToken', Preview.GetText('previewToken'));
+        Correction.Init();
+        Correction.Status := Correction.Status::Running;
+        Correction."User ID" := CopyStr(UserId(), 1, MaxStrLen(Correction."User ID"));
+        Correction."Created At" := CurrentDateTime();
+        Correction.Reason := Reason;
+        Correction.Source := CopyStr(Argument.GetMessageTypeName() + ' ' + Format(Argument.GetInvocationSource()), 1, MaxStrLen(Correction.Source));
+        Correction."Row Count" := OkCount;
+        Correction.Request.CreateOutStream(Stream, TextEncoding::UTF8);
+        Request.WriteTo(Stream);
+        Correction.Insert(false);
+        if not Skip then
+            TaskId := TaskScheduler.CreateTask(Codeunit::"Dim Corr Background ori", Codeunit::"Dim Corr Task Failed ori", true, CompanyName(), 0DT, Correction.RecordId());
+        Response.Add('status', 'Running');
+        Response.Add('correctionNo', Correction."Entry No.");
+        Response.Add('rowCount', OkCount);
+        Response.Add('skippedCount', Preview.GetInteger('skippedCount'));
+        Response.Add('refusedCount', Preview.GetInteger('refusedCount'));
+        Response.Add('background', true);
+        Argument.SetResponseJson(Response);
+        Argument."Content Type" := Argument.GetContentTypeJson();
+    end;
+
+    /// <summary>Lets a test keep the background task from being scheduled, so it can run the task codeunit itself.</summary>
+    /// <param name="Skip">Set to true to log the correction as Running without creating a task.</param>
+    [IntegrationEvent(false, false)]
+    procedure OnBeforeScheduleTask(var Skip: Boolean)
+    begin
     end;
 
     local procedure BuildResponse(CorrectionNo: Integer; Preview: JsonObject; var Writer: Codeunit "Dim Corr. Writer ori") Response: JsonObject
@@ -228,7 +275,8 @@ codeunit 10076513 "Dim Corr Run Impl ori" implements "Msg Interface ori", "Msg D
         TotalChildren: JsonArray;
         Field: JsonObject;
     begin
-        Fields.Add(Contracts.ResponseField('status', 'string', 'Success.'));
+        Fields.Add(Contracts.ResponseField('status', 'string', 'Success, or Running when more rows than the setup''s backgroundThreshold were queued for a background run.'));
+        Fields.Add(Contracts.ResponseField('background', 'boolean', 'true only for a background run (status Running); the rows are written later, follow it with Dimensions.Correction.Get.'));
         Fields.Add(Contracts.ResponseField('correctionNo', 'integer', 'The entry number of the correction log; it is what Dimensions.Correction.Undo takes.'));
         Fields.Add(Contracts.ResponseField('rowCount', 'integer', 'Rows corrected.'));
         Fields.Add(Contracts.ResponseField('skippedCount', 'integer', 'Rows the preview skipped; never written.'));
@@ -254,7 +302,7 @@ codeunit 10076513 "Dim Corr Run Impl ori" implements "Msg Interface ori", "Msg D
         Errors.Add(Contracts.ErrorEntry(Enum::"Bifrost Error Code ori"::MissingParameter, 'selection or changes is missing, or reason is missing while the setup requires it.', 'Send the missing parameter; read requireReason with Dimensions.Setup.Get.'));
         Errors.Add(Contracts.ErrorEntry(Enum::"Bifrost Error Code ori"::InvalidParameter, 'Unknown target, a selection item or change without the needed fields, or an unknown action.', 'Follow the parameters chapter; nothing was corrected.'));
         Errors.Add(Contracts.ErrorEntry(Enum::"Bifrost Error Code ori"::InvalidParameterFormat, 'A parameter has the wrong type.', 'Send arrays and text as described.'));
-        Errors.Add(Contracts.ErrorEntry(Enum::"Bifrost Error Code ori"::PreconditionFailed, 'The previewToken is stale (nextStep "preview again"), no row can be corrected, or more rows than the background threshold would be corrected.', 'Preview again, narrow the selection, or wait for background runs (story D4).'));
+        Errors.Add(Contracts.ErrorEntry(Enum::"Bifrost Error Code ori"::PreconditionFailed, 'The previewToken is stale (nextStep "preview again"), no row can be corrected, or a background run is needed but background tasks cannot be created.', 'Preview again or narrow the selection.'));
         Errors.Add(Contracts.ErrorEntry(Enum::"Bifrost Error Code ori"::BusinessCentralError, 'A row failed while writing; the message names the table and key. Everything was rolled back and no log entry remains.', 'Fix or leave out the named row and preview again.'));
         exit(true);
     end;
@@ -306,6 +354,7 @@ codeunit 10076513 "Dim Corr Run Impl ori" implements "Msg Interface ori", "Msg D
         Contracts: Codeunit "Msg Contract Mgt ori";
     begin
         Examples.Add(Contracts.Example('Apply a previewed department change on one G/L transaction', '{"type":"Dimensions.Correction.Run","data":{"selection":[{"target":"G/L Entry","entryNos":[1042]}],"changes":[{"code":"DEPARTMENT","action":"set","value":"SALES"}],"reason":"Posted to the wrong department","previewToken":"3F2A..."}}', '{"status":"Success","correctionNo":7,"rowCount":1,"skippedCount":0,"refusedCount":0,"totals":[{"table":"G/L Entry","rows":1}],"analysisViews":["DEPT"]}'));
+        Examples.Add(Contracts.Example('A large correction above the background threshold runs in the background', '{"type":"Dimensions.Correction.Run","data":{"selection":[{"target":"G/L Entry","entryNos":[1,2,3]}],"changes":[{"code":"DEPARTMENT","action":"set","value":"SALES"}],"previewToken":"3F2A..."}}', '{"status":"Running","correctionNo":8,"rowCount":2400,"skippedCount":0,"refusedCount":0,"background":true}'));
         Examples.Add(Contracts.Example('A stale preview is refused', '{"type":"Dimensions.Correction.Run","data":{"selection":[{"target":"G/L Entry","entryNos":[1042]}],"changes":[{"code":"DEPARTMENT","action":"set","value":"SALES"}],"previewToken":"OLD..."}}', '{"status":"Error","code":"PreconditionFailed","nextStep":"preview again"}'));
         exit(true);
     end;

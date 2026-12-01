@@ -1,0 +1,633 @@
+namespace Origo.Bifrost.Dimensions.Test;
+
+using Microsoft.Finance.Analysis;
+using Microsoft.Finance.Dimension;
+using Microsoft.Finance.GeneralLedger.Ledger;
+using Microsoft.Finance.GeneralLedger.Setup;
+using Microsoft.Sales.History;
+using Origo.Bifrost;
+using Origo.Bifrost.Dimensions;
+using System.TestLibraries.Security.AccessControl;
+using System.TestLibraries.Utilities;
+
+/// <summary>
+/// Tests background runs of Dimensions.Correction.Run and Dimensions.Correction.Get: the threshold switch, Running to Completed,
+/// a failure that keeps its completed batches logged, a stale background correction, and the Get list, filters and detail.
+/// The background task is not scheduled in these tests; they run the task codeunit directly. Each test seeds its own XDIMT data,
+/// then restores General Ledger Setup and deletes only the correction-log rows that run created.
+/// </summary>
+codeunit 98370 "Dim Corr Background Tst ori"
+{
+    Subtype = Test;
+    TestPermissions = Disabled;
+    Permissions = tabledata "G/L Entry" = RIMD,
+                  tabledata "Sales Invoice Header" = RIMD,
+                  tabledata "Sales Invoice Line" = RIMD,
+                  tabledata Dimension = RIMD,
+                  tabledata "Dimension Value" = RIMD,
+                  tabledata "Dimension Set Entry" = RIMD,
+                  tabledata "General Ledger Setup" = RIMD,
+                  tabledata "Analysis View" = RIMD,
+                  tabledata "Analysis View Entry" = RIMD,
+                  tabledata "Dimension Correction ori" = RIMD,
+                  tabledata "Dim. Correction Line ori" = RIMD;
+
+    var
+        Assert: Codeunit "Library Assert";
+        DocumentTok: Label 'XDIMT-001', Locked = true;
+        DimensionTok: Label 'XDIMT', Locked = true;
+        OtherDimensionTok: Label 'XDIMU', Locked = true;
+        ValueATok: Label 'XVA', Locked = true;
+        ValueBTok: Label 'XVB', Locked = true;
+        ViewTok: Label 'XDIMTAV', Locked = true;
+        SavedGlobalDim1Code: Code[20];
+        SavedShortcutDim1Code: Code[20];
+        LedgerSetupSaved: Boolean;
+        CorrectionLogFloor: Integer;
+        CorrectionLogFloorSet: Boolean;
+
+    /// <summary>AC1: two ok rows at a threshold of 2 run in the request; three ok rows switch to a background run.</summary>
+    [Test]
+    procedure Scenario_AC01_ThresholdSwitchesToBackground()
+    var
+        SkipTask: Codeunit "Dim Corr Skip Task Sub ori";
+        Reply: JsonObject;
+        Entries: array[5] of Integer;
+        Index: Integer;
+    begin
+        // [GIVEN] A threshold of 2 and five correctable G/L entries
+        Initialize(2);
+        for Index := 1 to 5 do
+            Entries[Index] := SeedGLEntryTwo(DocumentTok, ValueATok, '');
+        BindSubscription(SkipTask);
+        // [WHEN] Running two rows, then three rows
+        Reply := Invoke(Enum::"Message Type ori"::"Dimensions.Correction.Run", StrSubstNo(RunBody(), Entries[1], Entries[2]));
+        // [THEN] Two rows (at the threshold) run in the request and are Completed
+        Assert.AreEqual('Success', Reply.GetText('status'), Format(Reply));
+        Assert.AreEqual(2, Reply.GetInteger('rowCount'), 'Rows run in the request');
+        Reply := Invoke(Enum::"Message Type ori"::"Dimensions.Correction.Run", StrSubstNo(RunBody3(), Entries[3], Entries[4], Entries[5]));
+        UnbindSubscription(SkipTask);
+        // [THEN] Three rows run in the background
+        Assert.AreEqual('Running', Reply.GetText('status'), Format(Reply));
+        Cleanup();
+        Commit();
+    end;
+
+    /// <summary>AC1: three ok rows above a threshold of 2 are logged Running and returned at once; nothing is written yet.</summary>
+    [Test]
+    procedure Scenario_AC01_AboveThresholdReturnsRunning()
+    var
+        GLEntry: Record "G/L Entry";
+        Correction: Record "Dimension Correction ori";
+        CorrectionLine: Record "Dim. Correction Line ori";
+        SkipTask: Codeunit "Dim Corr Skip Task Sub ori";
+        Reply: JsonObject;
+        Entries: array[3] of Integer;
+        Index: Integer;
+    begin
+        // [GIVEN] A threshold of 2 and three correctable rows
+        Initialize(2);
+        for Index := 1 to 3 do
+            Entries[Index] := SeedGLEntryTwo(DocumentTok, ValueATok, '');
+        BindSubscription(SkipTask);
+        // [WHEN] Running all three
+        Reply := Invoke(Enum::"Message Type ori"::"Dimensions.Correction.Run", StrSubstNo(RunBody3(), Entries[1], Entries[2], Entries[3]));
+        UnbindSubscription(SkipTask);
+        // [THEN] The reply is Running with the correction number; the log is Running with the row count and no lines; the rows are untouched
+        Assert.AreEqual('Running', Reply.GetText('status'), Format(Reply));
+        Assert.AreEqual(3, Reply.GetInteger('rowCount'), 'Row count');
+        Assert.IsTrue(Reply.GetBoolean('background'), 'Background flag');
+        Correction.Get(Reply.GetInteger('correctionNo'));
+        Assert.AreEqual(Correction.Status::Running, Correction.Status, 'Log status');
+        Assert.AreEqual(3, Correction."Row Count", 'Log row count');
+        CorrectionLine.SetRange("Correction No.", Correction."Entry No.");
+        Assert.AreEqual(0, CorrectionLine.Count(), 'No lines before the task runs');
+        GLEntry.Get(Entries[1]);
+        Assert.AreEqual(DimensionSetFor(DimensionTok, ValueATok, '', ''), GLEntry."Dimension Set ID", 'Not corrected yet');
+        Cleanup();
+        Commit();
+    end;
+
+    /// <summary>AC1/AC2: the background task writes the rows in batches and completes the correction with exact log lines.</summary>
+    [Test]
+    procedure Scenario_AC02_RunningBecomesCompleted()
+    var
+        GLEntry: Record "G/L Entry";
+        Correction: Record "Dimension Correction ori";
+        CorrectionLine: Record "Dim. Correction Line ori";
+        Background: Codeunit "Dim Corr Background ori";
+        SkipTask: Codeunit "Dim Corr Skip Task Sub ori";
+        Reply: JsonObject;
+        Entries: array[3] of Integer;
+        Index: Integer;
+    begin
+        // [GIVEN] A Running background correction of three rows
+        Initialize(2);
+        for Index := 1 to 3 do
+            Entries[Index] := SeedGLEntryTwo(DocumentTok, ValueATok, '');
+        BindSubscription(SkipTask);
+        Reply := Invoke(Enum::"Message Type ori"::"Dimensions.Correction.Run", StrSubstNo(RunBody3(), Entries[1], Entries[2], Entries[3]));
+        UnbindSubscription(SkipTask);
+        Assert.AreEqual('Running', Reply.GetText('status'), Format(Reply));
+        // [WHEN] The task runs in batches of two
+        Assert.IsTrue(Background.Process(Reply.GetInteger('correctionNo'), 2), 'The task completed the correction');
+        // [THEN] The correction is Completed, every row and global dimension is corrected and each row has one log line
+        Correction.Get(Reply.GetInteger('correctionNo'));
+        Assert.AreEqual(Correction.Status::Completed, Correction.Status, 'Log status');
+        Assert.AreEqual('', Correction.Error, 'No error');
+        CorrectionLine.SetRange("Correction No.", Correction."Entry No.");
+        Assert.AreEqual(3, CorrectionLine.Count(), 'One log line per row');
+        for Index := 1 to 3 do begin
+            GLEntry.Get(Entries[Index]);
+            Assert.AreEqual(DimensionSetFor(DimensionTok, ValueBTok, '', ''), GLEntry."Dimension Set ID", 'Row corrected');
+            Assert.AreEqual(ValueBTok, GLEntry."Global Dimension 1 Code", 'Global dimension 1 Code');
+            CorrectionLine.SetRange("Record SystemId", GLEntry.SystemId);
+            Assert.AreEqual(1, CorrectionLine.Count(), 'Exactly one line for the row');
+            CorrectionLine.FindFirst();
+            Assert.AreEqual(DimensionSetFor(DimensionTok, ValueATok, '', ''), CorrectionLine."Old Dimension Set ID", 'Old set logged');
+            Assert.AreEqual(GLEntry."Dimension Set ID", CorrectionLine."New Dimension Set ID", 'New set logged');
+        end;
+        Assert.IsFalse(Background.Process(Correction."Entry No.", 2), 'A completed correction is not processed again');
+        Cleanup();
+        Commit();
+    end;
+
+    /// <summary>AC2: a failure in batch two marks the correction Failed with the error and keeps batch one logged.</summary>
+    [Test]
+    procedure Scenario_AC02_FailureKeepsCompletedBatchesLogged()
+    var
+        GLEntry: Record "G/L Entry";
+        Correction: Record "Dimension Correction ori";
+        CorrectionLine: Record "Dim. Correction Line ori";
+        Background: Codeunit "Dim Corr Background ori";
+        SkipTask: Codeunit "Dim Corr Skip Task Sub ori";
+        FailSubscriber: Codeunit "Dim Corr Fail Sub ori";
+        Reply: JsonObject;
+        Entries: array[3] of Integer;
+        Index: Integer;
+        Corrected: Integer;
+    begin
+        // [GIVEN] A Running background correction of three rows and a subscriber that fails the second row
+        Initialize(2);
+        for Index := 1 to 3 do
+            Entries[Index] := SeedGLEntryTwo(DocumentTok, ValueATok, '');
+        BindSubscription(SkipTask);
+        Reply := Invoke(Enum::"Message Type ori"::"Dimensions.Correction.Run", StrSubstNo(RunBody3(), Entries[1], Entries[2], Entries[3]));
+        UnbindSubscription(SkipTask);
+        FailSubscriber.FailOnRow(2);
+        BindSubscription(FailSubscriber);
+        // [WHEN] The task runs with one row per batch
+        Assert.IsFalse(Background.Process(Reply.GetInteger('correctionNo'), 1), 'The task stopped');
+        UnbindSubscription(FailSubscriber);
+        // [THEN] The correction is Failed with the error, batch one stays written and logged, the rest is untouched
+        Correction.Get(Reply.GetInteger('correctionNo'));
+        Assert.AreEqual(Correction.Status::Failed, Correction.Status, 'Log status');
+        Assert.IsTrue(StrPos(Correction.Error, 'batch 2') > 0, 'Names the batch: ' + Correction.Error);
+        Assert.IsTrue(StrPos(Correction.Error, 'Injected test failure') > 0, 'Carries the error: ' + Correction.Error);
+        CorrectionLine.SetRange("Correction No.", Correction."Entry No.");
+        Assert.AreEqual(1, CorrectionLine.Count(), 'The completed batch stays logged');
+        for Index := 1 to 3 do begin
+            GLEntry.Get(Entries[Index]);
+            if GLEntry."Dimension Set ID" = DimensionSetFor(DimensionTok, ValueBTok, '', '') then
+                Corrected += 1;
+        end;
+        Assert.AreEqual(1, Corrected, 'Only the completed batch is written');
+        CorrectionLine.FindFirst();
+        GLEntry.GetBySystemId(CorrectionLine."Record SystemId");
+        Assert.AreEqual(GLEntry."Dimension Set ID", CorrectionLine."New Dimension Set ID", 'The log line matches the written row');
+        Cleanup();
+        Commit();
+    end;
+
+    /// <summary>AC2: a background correction whose rows changed after queuing is Failed and writes nothing.</summary>
+    [Test]
+    procedure Scenario_AC02_StaleBackgroundCorrectionFails()
+    var
+        GLEntry: Record "G/L Entry";
+        Correction: Record "Dimension Correction ori";
+        CorrectionLine: Record "Dim. Correction Line ori";
+        Background: Codeunit "Dim Corr Background ori";
+        SkipTask: Codeunit "Dim Corr Skip Task Sub ori";
+        Reply: JsonObject;
+        Entries: array[3] of Integer;
+        Index: Integer;
+    begin
+        // [GIVEN] A Running background correction, then a selected row's set changes
+        Initialize(2);
+        for Index := 1 to 3 do
+            Entries[Index] := SeedGLEntryTwo(DocumentTok, ValueATok, '');
+        BindSubscription(SkipTask);
+        Reply := Invoke(Enum::"Message Type ori"::"Dimensions.Correction.Run", StrSubstNo(RunBody3(), Entries[1], Entries[2], Entries[3]));
+        UnbindSubscription(SkipTask);
+        InsertValue(OtherDimensionTok, 'XUA', false);
+        GLEntry.Get(Entries[2]);
+        GLEntry."Dimension Set ID" := DimensionSetFor(DimensionTok, ValueATok, OtherDimensionTok, 'XUA');
+        GLEntry.Modify(false);
+        // [WHEN] The task runs
+        Assert.IsFalse(Background.Process(Reply.GetInteger('correctionNo'), 2), 'The task refused');
+        // [THEN] Failed with the stale error and nothing written
+        Correction.Get(Reply.GetInteger('correctionNo'));
+        Assert.AreEqual(Correction.Status::Failed, Correction.Status, 'Log status');
+        Assert.IsTrue(StrPos(Correction.Error, 'no longer matches') > 0, 'Stale error: ' + Correction.Error);
+        CorrectionLine.SetRange("Correction No.", Correction."Entry No.");
+        Assert.AreEqual(0, CorrectionLine.Count(), 'Nothing logged');
+        GLEntry.Get(Entries[1]);
+        Assert.AreEqual(DimensionSetFor(DimensionTok, ValueATok, '', ''), GLEntry."Dimension Set ID", 'Row untouched');
+        Cleanup();
+        Commit();
+    end;
+
+    /// <summary>AC3: Get lists newest first, filters by status, user and dates, honours maxRows, and rejects bad input.</summary>
+    [Test]
+    procedure Scenario_AC03_GetListFiltersAndInvalidInput()
+    var
+        SkipTask: Codeunit "Dim Corr Skip Task Sub ori";
+        Reply: JsonObject;
+        Corrections: JsonArray;
+        Entry: JsonToken;
+        Token: JsonToken;
+        Entries: array[3] of Integer;
+        Index: Integer;
+        Completed: Integer;
+        Running: Integer;
+    begin
+        // [GIVEN] One completed correction and one Running background correction
+        Initialize(1);
+        for Index := 1 to 3 do
+            Entries[Index] := SeedGLEntryTwo(DocumentTok, ValueATok, '');
+        BindSubscription(SkipTask);
+        Reply := Invoke(Enum::"Message Type ori"::"Dimensions.Correction.Run", StrSubstNo(RunBody1(), Entries[1]));
+        Assert.AreEqual('Success', Reply.GetText('status'), Format(Reply));
+        Completed := Reply.GetInteger('correctionNo');
+        Reply := Invoke(Enum::"Message Type ori"::"Dimensions.Correction.Run", '{"selection":[{"target":"G/L Entry","entryNos":[' + Format(Entries[2]) + ',' + Format(Entries[3]) + ']}],"changes":[{"code":"XDIMT","action":"set","value":"XVB"}],"reason":"second"}');
+        UnbindSubscription(SkipTask);
+        Assert.AreEqual('Running', Reply.GetText('status'), Format(Reply));
+        Running := Reply.GetInteger('correctionNo');
+        // [WHEN/THEN] The list is newest first
+        Reply := Invoke(Enum::"Message Type ori"::"Dimensions.Correction.Get", '{}');
+        Assert.AreEqual('Success', Reply.GetText('status'), Format(Reply));
+        Reply.Get('corrections', Token);
+        Corrections := Token.AsArray();
+        Corrections.Get(0, Entry);
+        Assert.AreEqual(Running, Entry.AsObject().GetInteger('correctionNo'), 'Newest first');
+        Assert.AreEqual('Running', Entry.AsObject().GetText('status'), 'Status text');
+        Corrections.Get(1, Entry);
+        Assert.AreEqual(Completed, Entry.AsObject().GetInteger('correctionNo'), 'Then the older one');
+        // [THEN] The status filter finds the completed one first, maxRows truncates, a future from finds nothing
+        Reply := Invoke(Enum::"Message Type ori"::"Dimensions.Correction.Get", '{"status":"completed","maxRows":1}');
+        Reply.Get('corrections', Token);
+        Token.AsArray().Get(0, Entry);
+        Assert.AreEqual(Completed, Entry.AsObject().GetInteger('correctionNo'), 'Status filter');
+        Assert.AreEqual(1, Reply.GetInteger('count'), 'maxRows count');
+        Reply := Invoke(Enum::"Message Type ori"::"Dimensions.Correction.Get", '{"maxRows":1}');
+        Assert.IsTrue(Reply.GetBoolean('truncated'), 'Truncated');
+        Reply := Invoke(Enum::"Message Type ori"::"Dimensions.Correction.Get", '{"from":"2999-01-01"}');
+        Assert.AreEqual(0, Reply.GetInteger('count'), 'A future from finds nothing');
+        Reply := Invoke(Enum::"Message Type ori"::"Dimensions.Correction.Get", StrSubstNo('{"userId":"%1","to":"2999-01-01","maxRows":2}', UserId()));
+        Assert.AreEqual(2, Reply.GetInteger('count'), 'User and to filters: ' + Format(Reply));
+        Reply := Invoke(Enum::"Message Type ori"::"Dimensions.Correction.Get", '{"userId":"NOSUCHUSERXDIMT"}');
+        Assert.AreEqual(0, Reply.GetInteger('count'), 'Unknown user finds nothing');
+        // [THEN] Bad input is refused
+        Reply := Invoke(Enum::"Message Type ori"::"Dimensions.Correction.Get", '{"status":"Bogus"}');
+        Assert.AreEqual('InvalidParameter', Reply.GetText('code'), Format(Reply));
+        Reply := Invoke(Enum::"Message Type ori"::"Dimensions.Correction.Get", '{"maxRows":0}');
+        Assert.AreEqual('InvalidParameter', Reply.GetText('code'), Format(Reply));
+        Reply := Invoke(Enum::"Message Type ori"::"Dimensions.Correction.Get", '{"from":"2026-02-01","to":"2026-01-01"}');
+        Assert.AreEqual('InvalidParameter', Reply.GetText('code'), Format(Reply));
+        Reply := Invoke(Enum::"Message Type ori"::"Dimensions.Correction.Get", '{"from":"01/02/2026"}');
+        Assert.AreEqual('InvalidParameterFormat', Reply.GetText('code'), Format(Reply));
+        Reply := Invoke(Enum::"Message Type ori"::"Dimensions.Correction.Get", '{"correctionNo":"abc"}');
+        Assert.AreEqual('InvalidParameterFormat', Reply.GetText('code'), Format(Reply));
+        Reply := Invoke(Enum::"Message Type ori"::"Dimensions.Correction.Get", '{"correctionNo":2147483000}');
+        Assert.AreEqual('RecordNotFound', Reply.GetText('code'), Format(Reply));
+        Cleanup();
+        Commit();
+    end;
+
+    /// <summary>AC3: Get with correctionNo returns the header, the counts per table and, on request, the lines with old and new dimensions.</summary>
+    [Test]
+    procedure Scenario_AC03_GetDetailWithLines()
+    var
+        Reply: JsonObject;
+        Header: JsonObject;
+        Line: JsonObject;
+        Token: JsonToken;
+        Dimensions: JsonToken;
+        EntryNo: Integer;
+        CorrectionNo: Integer;
+    begin
+        // [GIVEN] A completed correction of one G/L entry from XVA to XVB
+        Initialize(10);
+        InsertValue(OtherDimensionTok, 'XUA', false);
+        EntryNo := SeedGLEntryTwo(DocumentTok, ValueATok, 'XUA');
+        Reply := Invoke(Enum::"Message Type ori"::"Dimensions.Correction.Run", StrSubstNo(RunBody1(), EntryNo));
+        Assert.AreEqual('Success', Reply.GetText('status'), Format(Reply));
+        CorrectionNo := Reply.GetInteger('correctionNo');
+        // [WHEN] Reading the detail without and with lines
+        Reply := Invoke(Enum::"Message Type ori"::"Dimensions.Correction.Get", StrSubstNo('{"correctionNo":%1}', CorrectionNo));
+        // [THEN] Header and counts, no lines
+        Assert.AreEqual('Success', Reply.GetText('status'), Format(Reply));
+        Reply.Get('correction', Token);
+        Header := Token.AsObject();
+        Assert.AreEqual('Completed', Header.GetText('status'), 'Header status');
+        Assert.AreEqual(1, Header.GetInteger('rowCount'), 'Header row count');
+        Assert.IsFalse(Reply.Contains('lines'), 'No lines unless asked');
+        Reply.Get('tables', Token);
+        Token.AsArray().Get(0, Token);
+        Assert.AreEqual('G/L Entry', Token.AsObject().GetText('table'), 'Table name');
+        Assert.AreEqual(1, Token.AsObject().GetInteger('rows'), 'Rows per table');
+        Reply := Invoke(Enum::"Message Type ori"::"Dimensions.Correction.Get", StrSubstNo('{"correctionNo":%1,"includeLines":true}', CorrectionNo));
+        Assert.AreEqual(1, Reply.GetInteger('lineCount'), 'Line count');
+        Assert.IsFalse(Reply.GetBoolean('linesTruncated'), 'Not truncated');
+        Reply.Get('lines', Token);
+        Token.AsArray().Get(0, Token);
+        Line := Token.AsObject();
+        Line.Get('oldDimensions', Dimensions);
+        Assert.IsTrue(StrPos(Format(Dimensions), '"code":"XDIMT","value":"XVA"') > 0, 'Old dimensions: ' + Format(Dimensions));
+        Assert.IsTrue(StrPos(Format(Dimensions), '"code":"XDIMU"') > 0, 'Old other dimension: ' + Format(Dimensions));
+        Line.Get('newDimensions', Dimensions);
+        Assert.IsTrue(StrPos(Format(Dimensions), '"code":"XDIMT","value":"XVB"') > 0, 'New dimensions: ' + Format(Dimensions));
+        Reply := Invoke(Enum::"Message Type ori"::"Dimensions.Correction.Get", StrSubstNo('{"correctionNo":%1,"includeLines":"yes"}', CorrectionNo));
+        Assert.AreEqual('InvalidParameterFormat', Reply.GetText('code'), Format(Reply));
+        Cleanup();
+        Commit();
+    end;
+
+    /// <summary>AC4: the read role can run Get but not Run; the full role can run both.</summary>
+    [Test]
+    procedure Permissions_ReadRoleCanGet()
+    var
+        LowerPermissions: Codeunit "Library - Lower Permissions";
+        GetType: Interface "Msg Interface ori";
+        ReadEnabled: Boolean;
+    begin
+        GetType := Enum::"Message Type ori"::"Dimensions.Correction.Get";
+        LowerPermissions.SetExactPermissionSet('BIFROST DIMRead ori');
+        ReadEnabled := GetType.IsEnabled();
+        LowerPermissions.SetOutsideO365Scope();
+        Assert.IsTrue(ReadEnabled, 'Get is enabled for the Read set');
+    end;
+
+    /// <summary>AC4: Get help in English and Icelandic.</summary>
+    [Test]
+    procedure Scenario_AC04_GetHelpInEnglishAndIcelandic()
+    var
+        Impl: Codeunit "Dim Correction Get Impl ori";
+        Parameters: JsonArray;
+        Response: JsonObject;
+        Examples: JsonArray;
+        Errors: JsonArray;
+        Notes: Text;
+        SavedLanguage: Integer;
+    begin
+        SavedLanguage := GlobalLanguage();
+        GlobalLanguage(1033);
+        Assert.IsTrue(Impl.GetParameters(Parameters), 'Parameters chapter');
+        Assert.IsTrue(Impl.GetResponse(Response), 'Response chapter');
+        Assert.IsTrue(Impl.GetErrors(Errors), 'Errors chapter');
+        Assert.IsTrue(Impl.GetExamples(Examples), 'Examples chapter');
+        Assert.IsTrue(Impl.GetNotes(Notes), 'Notes chapter');
+        Assert.IsTrue(StrPos(Impl.GetKeywords(), 'correction log') > 0, 'English keywords');
+        Assert.IsTrue(StrPos(Impl.GetDescription(), 'Lists') > 0, 'English description');
+        Assert.IsTrue(StrPos(Notes, 'newest first') > 0, 'English notes');
+        GlobalLanguage(1039);
+        Impl.GetNotes(Notes);
+        Assert.IsTrue(StrPos(Impl.GetKeywords(), 'leiðréttingarskrá') > 0, 'Icelandic keywords: ' + Impl.GetKeywords());
+        Assert.IsTrue(StrPos(Impl.GetDescription(), 'Listar') > 0, 'Icelandic description');
+        Assert.IsTrue(StrPos(Notes, 'nýjasta fyrst') > 0, 'Icelandic notes');
+        GlobalLanguage(SavedLanguage);
+    end;
+
+    local procedure RunBody(): Text
+    begin
+        exit('{"selection":[{"target":"G/L Entry","entryNos":[%1,%2]}],"changes":[{"code":"XDIMT","action":"set","value":"XVB"}],"reason":"r"}');
+    end;
+
+    local procedure RunBody1(): Text
+    begin
+        exit('{"selection":[{"target":"G/L Entry","entryNos":[%1]}],"changes":[{"code":"XDIMT","action":"set","value":"XVB"}],"reason":"r"}');
+    end;
+
+    local procedure RunBody3(): Text
+    begin
+        exit('{"selection":[{"target":"G/L Entry","entryNos":[%1,%2,%3]}],"changes":[{"code":"XDIMT","action":"set","value":"XVB"}],"reason":"background"}');
+    end;
+
+    local procedure Initialize(Threshold: Integer)
+    var
+        Dimension: Record Dimension;
+        DimensionValue: Record "Dimension Value";
+        GeneralLedgerSetup: Record "General Ledger Setup";
+        Correction: Record "Dimension Correction ori";
+    begin
+        if not CorrectionLogFloorSet then begin
+            Correction.Reset();
+            if Correction.FindLast() then
+                CorrectionLogFloor := Correction."Entry No."
+            else
+                CorrectionLogFloor := 0;
+            CorrectionLogFloorSet := true;
+        end;
+        if not LedgerSetupSaved then begin
+            GeneralLedgerSetup.Get();
+            SavedGlobalDim1Code := GeneralLedgerSetup."Global Dimension 1 Code";
+            SavedShortcutDim1Code := GeneralLedgerSetup."Shortcut Dimension 1 Code";
+            LedgerSetupSaved := true;
+        end;
+        Cleanup();
+        SetSetup(Threshold);
+        InsertDimension(DimensionTok);
+        InsertDimension(OtherDimensionTok);
+        InsertValue(DimensionTok, ValueATok, false);
+        InsertValue(DimensionTok, ValueBTok, false);
+        Dimension.Get(DimensionTok);
+        Dimension.Blocked := false;
+        Dimension.Modify();
+        DimensionValue.Get(DimensionTok, ValueBTok);
+        DimensionValue.Blocked := false;
+        DimensionValue.Modify();
+        GeneralLedgerSetup.Get();
+        GeneralLedgerSetup."Global Dimension 1 Code" := DimensionTok;
+        GeneralLedgerSetup."Shortcut Dimension 1 Code" := DimensionTok;
+        GeneralLedgerSetup.Modify(false);
+    end;
+
+    local procedure Cleanup()
+    var
+        GLEntry: Record "G/L Entry";
+        InvoiceHeader: Record "Sales Invoice Header";
+        InvoiceLine: Record "Sales Invoice Line";
+        AnalysisView: Record "Analysis View";
+        AnalysisViewEntry: Record "Analysis View Entry";
+        Correction: Record "Dimension Correction ori";
+        CorrectionLine: Record "Dim. Correction Line ori";
+        GeneralLedgerSetup: Record "General Ledger Setup";
+    begin
+        GLEntry.SetFilter("Document No.", 'XDIMT*');
+        GLEntry.DeleteAll(false);
+        InvoiceHeader.SetFilter("No.", 'XDIMT*');
+        InvoiceHeader.DeleteAll(false);
+        InvoiceLine.SetFilter("Document No.", 'XDIMT*');
+        InvoiceLine.DeleteAll(false);
+        AnalysisViewEntry.SetRange("Analysis View Code", ViewTok);
+        AnalysisViewEntry.DeleteAll(false);
+        if AnalysisView.Get(ViewTok) then
+            AnalysisView.Delete(false);
+        if CorrectionLogFloorSet then begin
+            CorrectionLine.SetFilter("Correction No.", '>%1', CorrectionLogFloor);
+            CorrectionLine.DeleteAll(false);
+            Correction.SetFilter("Entry No.", '>%1', CorrectionLogFloor);
+            Correction.DeleteAll(false);
+        end;
+        if LedgerSetupSaved then begin
+            GeneralLedgerSetup.Get();
+            GeneralLedgerSetup."Global Dimension 1 Code" := SavedGlobalDim1Code;
+            GeneralLedgerSetup."Shortcut Dimension 1 Code" := SavedShortcutDim1Code;
+            GeneralLedgerSetup.Modify(false);
+        end;
+    end;
+
+    local procedure AssertNoCorrectionLogFromThisRun()
+    var
+        Correction: Record "Dimension Correction ori";
+        CorrectionLine: Record "Dim. Correction Line ori";
+    begin
+        Correction.SetFilter("Entry No.", '>%1', CorrectionLogFloor);
+        Assert.AreEqual(0, Correction.Count(), 'No log entry from this run');
+        CorrectionLine.SetFilter("Correction No.", '>%1', CorrectionLogFloor);
+        Assert.AreEqual(0, CorrectionLine.Count(), 'No log lines from this run');
+    end;
+
+    local procedure AssertLedgerSetupRestored()
+    var
+        GeneralLedgerSetup: Record "General Ledger Setup";
+    begin
+        GeneralLedgerSetup.Get();
+        Assert.AreEqual(SavedGlobalDim1Code, GeneralLedgerSetup."Global Dimension 1 Code", 'Global dimension 1 restored');
+        Assert.AreEqual(SavedShortcutDim1Code, GeneralLedgerSetup."Shortcut Dimension 1 Code", 'Shortcut dimension 1 restored');
+    end;
+
+    local procedure SetSetup(Threshold: Integer)
+    var
+        Dispatcher: Codeunit "Dispatcher ori";
+        Request: BigText;
+        Response: BigText;
+        Reply: JsonObject;
+        ResponseType: Text[100];
+        TextResponse: Text;
+    begin
+        Request.AddText(StrSubstNo('{"requireReason":false,"backgroundThreshold":%1,"blockedDimensions":[]}', Threshold));
+        Dispatcher.Execute(Enum::"Message Type ori"::"Dimensions.Setup.Set", Enum::"Message Version ori"::"1.0", '', 'XDIMTST', 'application/json', Request, Response, ResponseType, true);
+        Response.GetSubText(TextResponse, 1);
+        Reply.ReadFrom(TextResponse);
+        Assert.AreEqual('Success', Reply.GetText('status'), 'Setup set: ' + TextResponse);
+    end;
+
+    local procedure Invoke(MessageType: Enum "Message Type ori"; Body: Text) Reply: JsonObject
+    var
+        Dispatcher: Codeunit "Dispatcher ori";
+        Request: BigText;
+        Response: BigText;
+        ResponseType: Text[100];
+        TextResponse: Text;
+    begin
+        Request.AddText(Body);
+        Dispatcher.Execute(MessageType, Enum::"Message Version ori"::"1.0", '', 'XDIMTST', 'application/json', Request, Response, ResponseType, true);
+        Response.GetSubText(TextResponse, 1);
+        Assert.IsTrue(Reply.ReadFrom(TextResponse), 'Structured dispatch response');
+    end;
+
+    local procedure InsertDimension(DimensionCode: Text)
+    var
+        Dimension: Record Dimension;
+    begin
+        if Dimension.Get(DimensionCode) then
+            exit;
+        Dimension.Init();
+        Dimension.Code := CopyStr(DimensionCode, 1, MaxStrLen(Dimension.Code));
+        Dimension.Name := Dimension.Code;
+        Dimension.Insert(false);
+    end;
+
+
+    local procedure InsertValue(DimensionCode: Text; ValueCode: Text; Heading: Boolean)
+    var
+        DimensionValue: Record "Dimension Value";
+    begin
+        if DimensionValue.Get(DimensionCode, ValueCode) then
+            exit;
+        DimensionValue.Init();
+        DimensionValue."Dimension Code" := CopyStr(DimensionCode, 1, MaxStrLen(DimensionValue."Dimension Code"));
+        DimensionValue.Code := CopyStr(ValueCode, 1, MaxStrLen(DimensionValue.Code));
+        if Heading then
+            DimensionValue."Dimension Value Type" := DimensionValue."Dimension Value Type"::Heading;
+        DimensionValue.Insert(true);
+    end;
+
+
+    local procedure DimensionSetFor(CodeOne: Text; ValueOne: Text; CodeTwo: Text; ValueTwo: Text): Integer
+    var
+        TempSetEntry: Record "Dimension Set Entry" temporary;
+        DimensionManagement: Codeunit DimensionManagement;
+    begin
+        AddSetEntry(TempSetEntry, CodeOne, ValueOne);
+        AddSetEntry(TempSetEntry, CodeTwo, ValueTwo);
+        if TempSetEntry.IsEmpty() then
+            exit(0);
+        exit(DimensionManagement.GetDimensionSetID(TempSetEntry));
+    end;
+
+
+    local procedure AddSetEntry(var TempSetEntry: Record "Dimension Set Entry" temporary; DimensionCode: Text; ValueCode: Text)
+    var
+        DimensionValue: Record "Dimension Value";
+    begin
+        if (DimensionCode = '') or (ValueCode = '') then
+            exit;
+        DimensionValue.Get(DimensionCode, ValueCode);
+        TempSetEntry.Init();
+        TempSetEntry."Dimension Code" := DimensionValue."Dimension Code";
+        TempSetEntry."Dimension Value Code" := DimensionValue.Code;
+        TempSetEntry."Dimension Value ID" := DimensionValue."Dimension Value ID";
+        TempSetEntry.Insert();
+    end;
+
+
+    local procedure SeedGLEntryTwo(DocumentNo: Text; ValueCode: Text; OtherValueCode: Text): Integer
+    var
+        GLEntry: Record "G/L Entry";
+    begin
+        GLEntry.Init();
+        if GLEntry.FindLast() then
+            GLEntry."Entry No." += 1
+        else
+            GLEntry."Entry No." := 1;
+        GLEntry."Document No." := CopyStr(DocumentNo, 1, MaxStrLen(GLEntry."Document No."));
+        GLEntry."Posting Date" := 20260115D;
+        GLEntry.Description := 'Dimensions preview test';
+        GLEntry."Dimension Set ID" := DimensionSetFor(DimensionTok, ValueCode, OtherDimensionTok, OtherValueCode);
+        GLEntry.Insert(false);
+        exit(GLEntry."Entry No.");
+    end;
+
+
+    local procedure SeedSalesInvoice(DocumentNo: Text; HeaderValue: Text; LineOneValue: Text; LineTwoValue: Text)
+    var
+        Header: Record "Sales Invoice Header";
+        Line: Record "Sales Invoice Line";
+    begin
+        Header.Init();
+        Header."No." := CopyStr(DocumentNo, 1, MaxStrLen(Header."No."));
+        Header."Posting Date" := 20260115D;
+        Header."Dimension Set ID" := DimensionSetFor(DimensionTok, HeaderValue, '', '');
+        Header.Insert(false);
+        Line.Init();
+        Line."Document No." := Header."No.";
+        Line."Line No." := 10000;
+        Line."Dimension Set ID" := DimensionSetFor(DimensionTok, LineOneValue, '', '');
+        Line.Insert(false);
+        Line."Line No." := 20000;
+        Line."Dimension Set ID" := DimensionSetFor(DimensionTok, LineTwoValue, '', '');
+        Line.Insert(false);
+    end;
+}

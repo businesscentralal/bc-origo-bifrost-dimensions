@@ -135,6 +135,12 @@
           <note from="Developer" annotates="general" priority="2">is-IS=Ástæða</note>
           <note from="Xliff Generator" annotates="general" priority="3">Table Dimension Correction ori - Field Reason - Property Caption</note>
         </trans-unit>
+        <trans-unit id="Table 1285560286 - Field 3351914939 - Property 2879900210" size-unit="char" translate="yes" xml:space="preserve">
+          <source>Request</source>
+          <target>Beiðni</target>
+          <note from="Developer" annotates="general" priority="2">is-IS=Beiðni</note>
+          <note from="Xliff Generator" annotates="general" priority="3">Table Dimension Correction ori - Field Request - Property Caption</note>
+        </trans-unit>
         <trans-unit id="Table 1285560286 - Field 1544179739 - Property 2879900210" size-unit="char" translate="yes" xml:space="preserve">
           <source>Row Count</source>
           <target>Fjöldi lína</target>
@@ -158,6 +164,30 @@
           <target>Notandakenni</target>
           <note from="Developer" annotates="general" priority="2">is-IS=Notandakenni</note>
           <note from="Xliff Generator" annotates="general" priority="3">Table Dimension Correction ori - Field User ID - Property Caption</note>
+        </trans-unit>
+        <trans-unit id="Codeunit 3072885170 - NamedType 2291867575" size-unit="char" translate="yes" xml:space="preserve">
+          <source>The background correction stopped in batch %1: %2</source>
+          <target>Bakgrunnsleiðréttingin stöðvaðist í lotu %1: %2</target>
+          <note from="Developer" annotates="general" priority="2">%1 = batch number, %2 = the error; is-IS=Bakgrunnsleiðréttingin stöðvaðist í lotu %1: %2</note>
+          <note from="Xliff Generator" annotates="general" priority="3">Codeunit Dim Corr Background ori - NamedType BatchFailedLbl</note>
+        </trans-unit>
+        <trans-unit id="Codeunit 3072885170 - NamedType 2291302137" size-unit="char" translate="yes" xml:space="preserve">
+          <source>The stored request of the correction is missing.</source>
+          <target>Vistuð beiðni leiðréttingarinnar vantar.</target>
+          <note from="Developer" annotates="general" priority="2">is-IS=Vistuð beiðni leiðréttingarinnar vantar.</note>
+          <note from="Xliff Generator" annotates="general" priority="3">Codeunit Dim Corr Background ori - NamedType RequestMissingLbl</note>
+        </trans-unit>
+        <trans-unit id="Codeunit 3072885170 - NamedType 1933695303" size-unit="char" translate="yes" xml:space="preserve">
+          <source>The rows changed after the correction was queued: the preview token no longer matches. Nothing further was written.</source>
+          <target>Línurnar breyttust eftir að leiðréttingin var sett í bið: forskoðunarlykillinn passar ekki lengur. Engu var skrifað til viðbótar.</target>
+          <note from="Developer" annotates="general" priority="2">is-IS=Línurnar breyttust eftir að leiðréttingin var sett í bið: forskoðunarlykillinn passar ekki lengur. Engu var skrifað til viðbótar.</note>
+          <note from="Xliff Generator" annotates="general" priority="3">Codeunit Dim Corr Background ori - NamedType StaleLbl</note>
+        </trans-unit>
+        <trans-unit id="Codeunit 3072885170 - NamedType 561129367" size-unit="char" translate="yes" xml:space="preserve">
+          <source>The selection has more than %1 rows.</source>
+          <target>Valið inniheldur fleiri en %1 línur.</target>
+          <note from="Developer" annotates="general" priority="2">%1 = rows; is-IS=Valið inniheldur fleiri en %1 línur.</note>
+          <note from="Xliff Generator" annotates="general" priority="3">Codeunit Dim Corr Background ori - NamedType TooManyLbl</note>
         </trans-unit>
         <trans-unit id="Codeunit 234602278 - NamedType 1917114355" size-unit="char" translate="yes" xml:space="preserve">
           <source>Each change needs code, action "set" or "remove", and a value when the action is set.</source>
@@ -280,9 +310,9 @@
           <note from="Xliff Generator" annotates="general" priority="3">Codeunit Dim Corr Preview Impl ori - NamedType TooManyNextLbl</note>
         </trans-unit>
         <trans-unit id="Codeunit 346385187 - NamedType 3569966352" maxwidth="250" size-unit="char" translate="yes" xml:space="preserve">
-          <source>Applies a previewed dimension correction to posted entries and documents in one transaction and records it in the correction log. Undoable.</source>
-          <target>Framkvæmir forskoðaða víddaleiðréttingu á bókuðum færslum og skjölum í einni færslu og skráir hana í leiðréttingarskrána. Hægt að afturkalla.</target>
-          <note from="Developer" annotates="general" priority="2">is-IS=Framkvæmir forskoðaða víddaleiðréttingu á bókuðum færslum og skjölum í einni færslu og skráir hana í leiðréttingarskrána. Hægt að afturkalla.</note>
+          <source>Applies a previewed dimension correction to posted entries and documents and records it in the correction log. Large ones run in the background. Undoable.</source>
+          <target>Framkvæmir forskoðaða víddaleiðréttingu á bókuðum færslum og skjölum og skráir hana í leiðréttingarskrána. Stórar keyrast í bakgrunni. Hægt að afturkalla.</target>
+          <note from="Developer" annotates="general" priority="2">is-IS=Framkvæmir forskoðaða víddaleiðréttingu á bókuðum færslum og skjölum og skráir hana í leiðréttingarskrána. Stórar keyrast í bakgrunni. Hægt að afturkalla.</note>
           <note from="Xliff Generator" annotates="general" priority="3">Codeunit Dim Corr Run Impl ori - NamedType DescriptionLbl</note>
         </trans-unit>
         <trans-unit id="Codeunit 346385187 - NamedType 1290244428" size-unit="char" translate="yes" xml:space="preserve">
@@ -291,10 +321,22 @@
           <note from="Developer" annotates="general" priority="2">is-IS=víddaleiðrétting, framkvæma leiðréttingu, breyta víddum, leiðrétta víddir, breyta deild, leiðréttingarskrá, bókuð skjöl, greiningarsýnir</note>
           <note from="Xliff Generator" annotates="general" priority="3">Codeunit Dim Corr Run Impl ori - NamedType KeywordsLbl</note>
         </trans-unit>
+        <trans-unit id="Codeunit 346385187 - NamedType 3524055882" size-unit="char" translate="yes" xml:space="preserve">
+          <source>%1 rows would be corrected in the background, but background tasks cannot be created in this session.</source>
+          <target>%1 línur yrðu leiðréttar í bakgrunni, en ekki er hægt að stofna bakgrunnsverk í þessari lotu.</target>
+          <note from="Developer" annotates="general" priority="2">%1 = rows; is-IS=%1 línur yrðu leiðréttar í bakgrunni, en ekki er hægt að stofna bakgrunnsverk í þessari lotu.</note>
+          <note from="Xliff Generator" annotates="general" priority="3">Codeunit Dim Corr Run Impl ori - NamedType NoTaskLbl</note>
+        </trans-unit>
+        <trans-unit id="Codeunit 346385187 - NamedType 1976479451" size-unit="char" translate="yes" xml:space="preserve">
+          <source>Narrow the selection to at most the background threshold, or raise backgroundThreshold with Dimensions.Setup.Set.</source>
+          <target>Þrengdu valið niður í í mesta lagi bakgrunnsmörkin, eða hækkaðu backgroundThreshold með Dimensions.Setup.Set.</target>
+          <note from="Developer" annotates="general" priority="2">is-IS=Þrengdu valið niður í í mesta lagi bakgrunnsmörkin, eða hækkaðu backgroundThreshold með Dimensions.Setup.Set.</note>
+          <note from="Xliff Generator" annotates="general" priority="3">Codeunit Dim Corr Run Impl ori - NamedType NoTaskNextLbl</note>
+        </trans-unit>
         <trans-unit id="Codeunit 346385187 - NamedType 2344026547" size-unit="char" translate="yes" xml:space="preserve">
-          <source>Submit to POST /queues with the same selection, changes and reason as Dimensions.Correction.Preview, and the previewToken from it. The preview is recomputed; if the token no longer matches (any row's Dimension Set ID changed) the call is refused with PreconditionFailed and nextStep "preview again". Only rows with status ok are written; skipped and refused rows never are. One correction is one transaction: any error rolls everything back and names the row. The correction is logged (correctionNo). When a G/L Entry was corrected, analysis views that include a changed dimension are rebuilt and listed in analysisViews. More ok rows than the setup's backgroundThreshold are refused with PreconditionFailed; background runs come with story D4.</source>
-          <target>Sendist á POST /queues með sama selection, changes og reason og í Dimensions.Correction.Preview og previewToken þaðan. Forskoðunin er endurreiknuð; ef lykillinn passar ekki lengur (víddarsett einhverrar línu breyttist) er kallinu hafnað með PreconditionFailed og nextStep "preview again". Aðeins línur með stöðuna ok eru skrifaðar; sniðgengnar og hafnaðar línur aldrei. Ein leiðrétting er ein færsla: öll villa afturkallar allt og nefnir línuna. Leiðréttingin er skráð (correctionNo). Þegar G/L Entry var leiðrétt eru greiningarsýnir sem innihalda breytta vídd endurbyggðar og taldar upp í analysisViews. Fleiri ok línur en backgroundThreshold í uppsetningu er hafnað með PreconditionFailed; bakgrunnskeyrslur koma með sögu D4.</target>
-          <note from="Developer" annotates="general" priority="2">is-IS=Sendist á POST /queues með sama selection, changes og reason og í Dimensions.Correction.Preview og previewToken þaðan. Forskoðunin er endurreiknuð; ef lykillinn passar ekki lengur (víddarsett einhverrar línu breyttist) er kallinu hafnað með PreconditionFailed og nextStep "preview again". Aðeins línur með stöðuna ok eru skrifaðar; sniðgengnar og hafnaðar línur aldrei. Ein leiðrétting er ein færsla: öll villa afturkallar allt og nefnir línuna. Leiðréttingin er skráð (correctionNo). Þegar G/L Entry var leiðrétt eru greiningarsýnir sem innihalda breytta vídd endurbyggðar og taldar upp í analysisViews. Fleiri ok línur en backgroundThreshold í uppsetningu er hafnað með PreconditionFailed; bakgrunnskeyrslur koma með sögu D4.</note>
+          <source>Submit to POST /queues with the same selection, changes and reason as Dimensions.Correction.Preview, and the previewToken from it. The preview is recomputed; if the token no longer matches (any row's Dimension Set ID changed) the call is refused with PreconditionFailed and nextStep "preview again". Only rows with status ok are written; skipped and refused rows never are. One correction is one transaction: any error rolls everything back and names the row. The correction is logged (correctionNo). When a G/L Entry was corrected, analysis views that include a changed dimension are rebuilt and listed in analysisViews. More ok rows than the setup's backgroundThreshold are run in the background: the correction is logged with status Running, a background task writes it in batches of 500 rows (each batch committed with its own log lines) and the response returns correctionNo and status "Running" at once. Follow it with Dimensions.Correction.Get; it ends Completed, or Failed with the error, and the batches written before a failure stay logged so Undo can restore them. A background run reports no analysisViews; the views that include a changed dimension are rebuilt when it completes.</source>
+          <target>Sendist á POST /queues með sama selection, changes og reason og í Dimensions.Correction.Preview og previewToken þaðan. Forskoðunin er endurreiknuð; ef lykillinn passar ekki lengur (víddarsett einhverrar línu breyttist) er kallinu hafnað með PreconditionFailed og nextStep "preview again". Aðeins línur með stöðuna ok eru skrifaðar; sniðgengnar og hafnaðar línur aldrei. Ein leiðrétting er ein færsla: öll villa afturkallar allt og nefnir línuna. Leiðréttingin er skráð (correctionNo). Þegar G/L Entry var leiðrétt eru greiningarsýnir sem innihalda breytta vídd endurbyggðar og taldar upp í analysisViews. Fleiri ok línur en backgroundThreshold í uppsetningu eru keyrðar í bakgrunni: leiðréttingin er skráð með stöðuna Running, bakgrunnsverk skrifar hana í lotum með 500 línum (hver lota er vistuð með eigin skráarlínum) og svarið skilar strax correctionNo og status "Running". Fylgstu með með Dimensions.Correction.Get; hún endar sem Completed, eða Failed með villunni, og lotur sem voru skrifaðar fyrir bilun haldast skráðar svo Undo geti endurheimt þær. Bakgrunnskeyrsla skilar ekki analysisViews; greiningarsýnir sem innihalda breytta vídd eru endurbyggðar þegar henni lýkur.</target>
+          <note from="Developer" annotates="general" priority="2">is-IS=Sendist á POST /queues með sama selection, changes og reason og í Dimensions.Correction.Preview og previewToken þaðan. Forskoðunin er endurreiknuð; ef lykillinn passar ekki lengur (víddarsett einhverrar línu breyttist) er kallinu hafnað með PreconditionFailed og nextStep "preview again". Aðeins línur með stöðuna ok eru skrifaðar; sniðgengnar og hafnaðar línur aldrei. Ein leiðrétting er ein færsla: öll villa afturkallar allt og nefnir línuna. Leiðréttingin er skráð (correctionNo). Þegar G/L Entry var leiðrétt eru greiningarsýnir sem innihalda breytta vídd endurbyggðar og taldar upp í analysisViews. Fleiri ok línur en backgroundThreshold í uppsetningu eru keyrðar í bakgrunni: leiðréttingin er skráð með stöðuna Running, bakgrunnsverk skrifar hana í lotum með 500 línum (hver lota er vistuð með eigin skráarlínum) og svarið skilar strax correctionNo og status "Running". Fylgstu með með Dimensions.Correction.Get; hún endar sem Completed, eða Failed með villunni, og lotur sem voru skrifaðar fyrir bilun haldast skráðar svo Undo geti endurheimt þær. Bakgrunnskeyrsla skilar ekki analysisViews; greiningarsýnir sem innihalda breytta vídd eru endurbyggðar þegar henni lýkur.</note>
           <note from="Xliff Generator" annotates="general" priority="3">Codeunit Dim Corr Run Impl ori - NamedType NotesLbl</note>
         </trans-unit>
         <trans-unit id="Codeunit 346385187 - NamedType 1000175713" size-unit="char" translate="yes" xml:space="preserve">
@@ -320,18 +362,6 @@
           <target>previewToken passar ekki lengur: víddarsett valinnar línu breyttist, eða valið eða breytingarnar eru ekki þær sömu og í forskoðun.</target>
           <note from="Developer" annotates="general" priority="2">is-IS=previewToken passar ekki lengur: víddarsett valinnar línu breyttist, eða valið eða breytingarnar eru ekki þær sömu og í forskoðun.</note>
           <note from="Xliff Generator" annotates="general" priority="3">Codeunit Dim Corr Run Impl ori - NamedType StaleLbl</note>
-        </trans-unit>
-        <trans-unit id="Codeunit 346385187 - NamedType 2144032519" size-unit="char" translate="yes" xml:space="preserve">
-          <source>%1 rows would be corrected, more than the background threshold of %2.</source>
-          <target>%1 línur yrðu leiðréttar, fleiri en bakgrunnsmörkin %2.</target>
-          <note from="Developer" annotates="general" priority="2">%1 = rows, %2 = threshold; is-IS=%1 línur yrðu leiðréttar, fleiri en bakgrunnsmörkin %2.</note>
-          <note from="Xliff Generator" annotates="general" priority="3">Codeunit Dim Corr Run Impl ori - NamedType ThresholdLbl</note>
-        </trans-unit>
-        <trans-unit id="Codeunit 346385187 - NamedType 2673871294" size-unit="char" translate="yes" xml:space="preserve">
-          <source>Run it in the background (background runs are added by story D4), or narrow the selection, or raise backgroundThreshold with Dimensions.Setup.Set.</source>
-          <target>Keyrðu það í bakgrunni (bakgrunnskeyrslur koma með sögu D4), eða þrengdu valið, eða hækkaðu backgroundThreshold með Dimensions.Setup.Set.</target>
-          <note from="Developer" annotates="general" priority="2">is-IS=Keyrðu það í bakgrunni (bakgrunnskeyrslur koma með sögu D4), eða þrengdu valið, eða hækkaðu backgroundThreshold með Dimensions.Setup.Set.</note>
-          <note from="Xliff Generator" annotates="general" priority="3">Codeunit Dim Corr Run Impl ori - NamedType ThresholdNextLbl</note>
         </trans-unit>
         <trans-unit id="Codeunit 346385187 - NamedType 3466951254" size-unit="char" translate="yes" xml:space="preserve">
           <source>previewToken has the wrong type.</source>
@@ -476,6 +506,84 @@
           <target>Færslan %1 %2 er ekki lengur til.</target>
           <note from="Developer" annotates="general" priority="2">%1 = table, %2 = key; is-IS=Færslan %1 %2 er ekki lengur til.</note>
           <note from="Xliff Generator" annotates="general" priority="3">Codeunit Dim Corr. Writer ori - NamedType RowMissingErr</note>
+        </trans-unit>
+        <trans-unit id="Codeunit 2550716704 - NamedType 3569966352" maxwidth="250" size-unit="char" translate="yes" xml:space="preserve">
+          <source>Lists dimension corrections from the correction log, or returns one correction with its row counts per table and, on request, its lines with the old and new dimensions.</source>
+          <target>Listar víddaleiðréttingar úr leiðréttingarskránni, eða skilar einni leiðréttingu með fjölda lína eftir töflum og, sé þess óskað, línunum með gömlu og nýju víddunum.</target>
+          <note from="Developer" annotates="general" priority="2">is-IS=Listar víddaleiðréttingar úr leiðréttingarskránni, eða skilar einni leiðréttingu með fjölda lína eftir töflum og, sé þess óskað, línunum með gömlu og nýju víddunum.</note>
+          <note from="Xliff Generator" annotates="general" priority="3">Codeunit Dim Correction Get Impl ori - NamedType DescriptionLbl</note>
+        </trans-unit>
+        <trans-unit id="Codeunit 2550716704 - NamedType 2588563411" size-unit="char" translate="yes" xml:space="preserve">
+          <source>The parameter %1 has the wrong type or value.</source>
+          <target>Færibreytan %1 er af röngu tagi eða með röngu gildi.</target>
+          <note from="Developer" annotates="general" priority="2">%1 = parameter; is-IS=Færibreytan %1 er af röngu tagi eða með röngu gildi.</note>
+          <note from="Xliff Generator" annotates="general" priority="3">Codeunit Dim Correction Get Impl ori - NamedType FormatLbl</note>
+        </trans-unit>
+        <trans-unit id="Codeunit 2550716704 - NamedType 4063910082" size-unit="char" translate="yes" xml:space="preserve">
+          <source>Send correctionNo and maxRows as whole numbers, status and userId as text, from and to as YYYY-MM-DD and includeLines as true or false.</source>
+          <target>Sendu correctionNo og maxRows sem heiltölur, status og userId sem texta, from og to sem ÁÁÁÁ-MM-DD og includeLines sem true eða false.</target>
+          <note from="Developer" annotates="general" priority="2">is-IS=Sendu correctionNo og maxRows sem heiltölur, status og userId sem texta, from og to sem ÁÁÁÁ-MM-DD og includeLines sem true eða false.</note>
+          <note from="Xliff Generator" annotates="general" priority="3">Codeunit Dim Correction Get Impl ori - NamedType FormatNextLbl</note>
+        </trans-unit>
+        <trans-unit id="Codeunit 2550716704 - NamedType 1290244428" size-unit="char" translate="yes" xml:space="preserve">
+          <source>dimension correction log, correction status, background correction, running correction, correction lines, old and new dimensions, who changed dimensions</source>
+          <target>leiðréttingarskrá víddaleiðréttinga, staða leiðréttingar, bakgrunnsleiðrétting, leiðrétting í keyrslu, línur leiðréttingar, gamlar og nýjar víddir, hver breytti víddum</target>
+          <note from="Developer" annotates="general" priority="2">is-IS=leiðréttingarskrá víddaleiðréttinga, staða leiðréttingar, bakgrunnsleiðrétting, leiðrétting í keyrslu, línur leiðréttingar, gamlar og nýjar víddir, hver breytti víddum</note>
+          <note from="Xliff Generator" annotates="general" priority="3">Codeunit Dim Correction Get Impl ori - NamedType KeywordsLbl</note>
+        </trans-unit>
+        <trans-unit id="Codeunit 2550716704 - NamedType 3057431337" size-unit="char" translate="yes" xml:space="preserve">
+          <source>maxRows must be a whole number from 1 to 1000.</source>
+          <target>maxRows verður að vera heiltala frá 1 til 1000.</target>
+          <note from="Developer" annotates="general" priority="2">is-IS=maxRows verður að vera heiltala frá 1 til 1000.</note>
+          <note from="Xliff Generator" annotates="general" priority="3">Codeunit Dim Correction Get Impl ori - NamedType MaxRowsLbl</note>
+        </trans-unit>
+        <trans-unit id="Codeunit 2550716704 - NamedType 2812161756" size-unit="char" translate="yes" xml:space="preserve">
+          <source>Send maxRows between 1 and 1000, or omit it for 100.</source>
+          <target>Sendu maxRows á bilinu 1 til 1000, eða slepptu því fyrir 100.</target>
+          <note from="Developer" annotates="general" priority="2">is-IS=Sendu maxRows á bilinu 1 til 1000, eða slepptu því fyrir 100.</note>
+          <note from="Xliff Generator" annotates="general" priority="3">Codeunit Dim Correction Get Impl ori - NamedType MaxRowsNextLbl</note>
+        </trans-unit>
+        <trans-unit id="Codeunit 2550716704 - NamedType 2344026547" size-unit="char" translate="yes" xml:space="preserve">
+          <source>Submit to POST /queues. Read-only: nothing is written. Without correctionNo the list is newest first and honours status (Running, Completed, Failed or Undone), userId, from and to (YYYY-MM-DD, on the day the correction was created) and maxRows (1 to 1000, default 100); truncated is true when more matching corrections exist. With correctionNo the response has the header, the row counts per table and, with includeLines, up to maxRows lines (default 100, 1 to 1000) with oldDimensions and newDimensions as {code,value} lists; linesTruncated is true when the correction has more lines. Use it to follow a background run: Running changes to Completed or Failed, and a Failed correction carries the error while its completed batches stay logged.</source>
+          <target>Sendist á POST /queues. Aðeins lestur: engu er skrifað. Án correctionNo er listinn nýjasta fyrst og tekur mið af status (Running, Completed, Failed eða Undone), userId, from og to (ÁÁÁÁ-MM-DD, á deginum sem leiðréttingin var stofnuð) og maxRows (1 til 1000, sjálfgefið 100); truncated er true þegar fleiri leiðréttingar passa. Með correctionNo inniheldur svarið haus, fjölda lína eftir töflum og, með includeLines, allt að maxRows línur (sjálfgefið 100, 1 til 1000) með oldDimensions og newDimensions sem {code,value} lista; linesTruncated er true þegar leiðréttingin hefur fleiri línur. Notaðu það til að fylgjast með bakgrunnskeyrslu: Running verður Completed eða Failed, og Failed leiðrétting ber villuna en lotur sem er lokið haldast skráðar.</target>
+          <note from="Developer" annotates="general" priority="2">is-IS=Sendist á POST /queues. Aðeins lestur: engu er skrifað. Án correctionNo er listinn nýjasta fyrst og tekur mið af status (Running, Completed, Failed eða Undone), userId, from og to (ÁÁÁÁ-MM-DD, á deginum sem leiðréttingin var stofnuð) og maxRows (1 til 1000, sjálfgefið 100); truncated er true þegar fleiri leiðréttingar passa. Með correctionNo inniheldur svarið haus, fjölda lína eftir töflum og, með includeLines, allt að maxRows línur (sjálfgefið 100, 1 til 1000) með oldDimensions og newDimensions sem {code,value} lista; linesTruncated er true þegar leiðréttingin hefur fleiri línur. Notaðu það til að fylgjast með bakgrunnskeyrslu: Running verður Completed eða Failed, og Failed leiðrétting ber villuna en lotur sem er lokið haldast skráðar.</note>
+          <note from="Xliff Generator" annotates="general" priority="3">Codeunit Dim Correction Get Impl ori - NamedType NotesLbl</note>
+        </trans-unit>
+        <trans-unit id="Codeunit 2550716704 - NamedType 704880291" size-unit="char" translate="yes" xml:space="preserve">
+          <source>Correction %1 does not exist.</source>
+          <target>Leiðrétting %1 er ekki til.</target>
+          <note from="Developer" annotates="general" priority="2">%1 = correction no.; is-IS=Leiðrétting %1 er ekki til.</note>
+          <note from="Xliff Generator" annotates="general" priority="3">Codeunit Dim Correction Get Impl ori - NamedType NotFoundLbl</note>
+        </trans-unit>
+        <trans-unit id="Codeunit 2550716704 - NamedType 2824518802" size-unit="char" translate="yes" xml:space="preserve">
+          <source>List the corrections without correctionNo to find a valid number.</source>
+          <target>Listaðu leiðréttingar án correctionNo til að finna gilt númer.</target>
+          <note from="Developer" annotates="general" priority="2">is-IS=Listaðu leiðréttingar án correctionNo til að finna gilt númer.</note>
+          <note from="Xliff Generator" annotates="general" priority="3">Codeunit Dim Correction Get Impl ori - NamedType NotFoundNextLbl</note>
+        </trans-unit>
+        <trans-unit id="Codeunit 2550716704 - NamedType 2666638023" size-unit="char" translate="yes" xml:space="preserve">
+          <source>from is after to.</source>
+          <target>from er á eftir to.</target>
+          <note from="Developer" annotates="general" priority="2">is-IS=from er á eftir to.</note>
+          <note from="Xliff Generator" annotates="general" priority="3">Codeunit Dim Correction Get Impl ori - NamedType RangeLbl</note>
+        </trans-unit>
+        <trans-unit id="Codeunit 2550716704 - NamedType 3059948670" size-unit="char" translate="yes" xml:space="preserve">
+          <source>Send from on or before to.</source>
+          <target>Sendu from sama dag og to eða fyrr.</target>
+          <note from="Developer" annotates="general" priority="2">is-IS=Sendu from sama dag og to eða fyrr.</note>
+          <note from="Xliff Generator" annotates="general" priority="3">Codeunit Dim Correction Get Impl ori - NamedType RangeNextLbl</note>
+        </trans-unit>
+        <trans-unit id="Codeunit 2550716704 - NamedType 3193096050" size-unit="char" translate="yes" xml:space="preserve">
+          <source>Unknown status "%1". The valid statuses are Running, Completed, Failed and Undone.</source>
+          <target>Óþekkt staða "%1". Gildar stöður eru Running, Completed, Failed og Undone.</target>
+          <note from="Developer" annotates="general" priority="2">%1 = status; is-IS=Óþekkt staða "%1". Gildar stöður eru Running, Completed, Failed og Undone.</note>
+          <note from="Xliff Generator" annotates="general" priority="3">Codeunit Dim Correction Get Impl ori - NamedType StatusLbl</note>
+        </trans-unit>
+        <trans-unit id="Codeunit 2550716704 - NamedType 354085475" size-unit="char" translate="yes" xml:space="preserve">
+          <source>Send one of Running, Completed, Failed or Undone, or omit status.</source>
+          <target>Sendu eitt af Running, Completed, Failed eða Undone, eða slepptu status.</target>
+          <note from="Developer" annotates="general" priority="2">is-IS=Sendu eitt af Running, Completed, Failed eða Undone, eða slepptu status.</note>
+          <note from="Xliff Generator" annotates="general" priority="3">Codeunit Dim Correction Get Impl ori - NamedType StatusNextLbl</note>
         </trans-unit>
         <trans-unit id="Codeunit 2226477007 - Method 1027590672 - NamedType 1290244428" size-unit="char" translate="yes" xml:space="preserve">
           <source>dimension correction setup, read dimension settings, blocked dimensions, background threshold, require reason</source>

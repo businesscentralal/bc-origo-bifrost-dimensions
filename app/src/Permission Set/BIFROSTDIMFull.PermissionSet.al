@@ -18,5 +18,7 @@ permissionset 10076487 "BIFROST DIMFull ori"
         table "Dim. Correction Line ori" = X,
         codeunit "Dim Setup Set Impl ori" = X,
         codeunit "Dim Corr Run Impl ori" = X,
+        codeunit "Dim Corr Background ori" = X,
+        codeunit "Dim Corr Task Failed ori" = X,
         codeunit "Dim Corr. Writer ori" = X;
 }

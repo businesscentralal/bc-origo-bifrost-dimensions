@@ -54,6 +54,11 @@ table 10076510 "Dimension Correction ori"
             Caption = 'Error', Comment = 'is-IS=Villa';
             DataClassification = SystemMetadata;
         }
+        field(9; Request; Blob)
+        {
+            Caption = 'Request', Comment = 'is-IS=Beiðni';
+            DataClassification = CustomerContent;
+        }
     }
 
     keys

@@ -12,7 +12,7 @@ using System.TestLibraries.Utilities;
 
 /// <summary>
 /// Tests Dimensions.Correction.Run: a run after a preview, a stale token, the rollback on a mid-run error, the global and shortcut
-/// dimension code fields, the analysis view update, the correction log, the background threshold and the permission sets.
+/// dimension code fields, the analysis view update, the correction log, and the permission sets.
 /// Each test seeds its own XDIMT data, then restores General Ledger Setup and deletes only the correction-log rows that run created.
 /// </summary>
 codeunit 98350 "Dim Corr Run Tst ori"
@@ -193,31 +193,6 @@ codeunit 98350 "Dim Corr Run Tst ori"
         // [THEN] The view is reported as updated
         Assert.AreEqual('Success', Reply.GetText('status'), Format(Reply));
         Assert.AreEqual(1, Reply.GetArray('analysisViews').Count(), 'Updated views: ' + Format(Reply));
-        Cleanup();
-    end;
-
-    /// <summary>AC6/AC7: more ok rows than the background threshold are refused with PreconditionFailed.</summary>
-    [Test]
-    procedure Scenario_AC06_AboveBackgroundThresholdIsRefused()
-    var
-        GLEntry: Record "G/L Entry";
-        Reply: JsonObject;
-        FirstNo: Integer;
-        SecondNo: Integer;
-        Body: Text;
-    begin
-        // [GIVEN] A threshold of 1 and two correctable rows
-        Initialize(1);
-        FirstNo := SeedGLEntryTwo(DocumentTok, ValueATok, '');
-        SecondNo := SeedGLEntryTwo(DocumentTok, ValueATok, '');
-        Body := StrSubstNo('"selection":[{"target":"G/L Entry","entryNos":[%1,%2]}],"changes":[{"code":"%3","action":"set","value":"%4"}],"reason":"r"', FirstNo, SecondNo, DimensionTok, ValueBTok);
-        // [WHEN] Running
-        Reply := Invoke(Enum::"Message Type ori"::"Dimensions.Correction.Run", '{' + Body + '}');
-        // [THEN] PreconditionFailed and nothing written
-        Assert.AreEqual('PreconditionFailed', Reply.GetText('code'), Format(Reply));
-        Assert.IsTrue(StrPos(Reply.GetText('nextStep'), 'background') > 0, 'Points to background runs');
-        GLEntry.Get(FirstNo);
-        Assert.AreEqual(DimensionSetFor(DimensionTok, ValueATok, '', ''), GLEntry."Dimension Set ID", 'Not corrected');
         Cleanup();
     end;
 
