@@ -6,6 +6,7 @@ using Microsoft.Finance.Dimension;
 using Microsoft.Finance.GeneralLedger.Ledger;
 using Microsoft.Sales.History;
 using Microsoft.Sales.Receivables;
+using System.TestLibraries.Security.AccessControl;
 using System.TestLibraries.Utilities;
 
 /// <summary>
@@ -371,6 +372,30 @@ codeunit 98330 "Dim Corr Preview Tst ori"
         Assert.AreEqual('refused', Result.GetArray('rows').GetObject(0).GetText('status'), 'Refused in 1039');
         Assert.IsTrue(StrPos(Message, 'er ekki til') > 0, 'Icelandic failure: ' + Message);
         SetSetup(true, '[]');
+    end;
+
+    /// <summary>#13 AC3: a non-SUPER user with only the Dimensions read role and the base-application read role previews a document.</summary>
+    [Test]
+    procedure Scenario_Issue13_ReadRoleWithBaseReadRolePreviews()
+    var
+        LowerPermissions: Codeunit "Library - Lower Permissions";
+        Reply: JsonObject;
+        EntryNo: Integer;
+    begin
+        // [GIVEN] An invoice with XVA and one G/L entry of the same document with XVA
+        Initialize(false);
+        SeedSalesInvoice(DocumentTok, ValueATok, ValueATok, ValueATok);
+        EntryNo := SeedGLEntry(DocumentTok, ValueATok);
+        // [WHEN] Previewing a removal as a user holding only BIFROST DIMRead ori, D365 READ and the test platform set
+        LowerPermissions.SetExactPermissionSet('BIFROST DIMRead ori');
+        LowerPermissions.AddPermissionSet('D365 READ');
+        LowerPermissions.AddPermissionSet('Dim Setup Test ori');
+        Reply := Invoke(StrSubstNo('{"selection":[{"documentNo":"%1"}],"changes":[{"code":"%2","action":"remove"}]}', DocumentTok, DimensionTok));
+        LowerPermissions.SetOutsideO365Scope();
+        // [THEN] The preview reads the header and the ledger entry through the engine's scoped permissions
+        AssertSuccess(Reply);
+        Assert.AreEqual('ok', RowStatus(Reply, 'Sales Invoice', 'No.', DocumentTok), 'Header');
+        Assert.AreEqual('ok', RowStatus(Reply, 'G/L Entry', 'Entry No.', Format(EntryNo)), 'Entry with the header set');
     end;
 
     local procedure FirstFailure(Reply: JsonObject): JsonObject

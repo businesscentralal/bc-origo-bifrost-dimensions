@@ -5,6 +5,7 @@ using Origo.Bifrost.Dimensions;
 using Microsoft.Finance.Dimension;
 using Microsoft.Finance.GeneralLedger.Ledger;
 using Microsoft.Sales.History;
+using System.TestLibraries.Security.AccessControl;
 using System.TestLibraries.Utilities;
 
 /// <summary>
@@ -281,6 +282,30 @@ codeunit 98302 "Dim Entries Find Tst ori"
         RecRef.Close();
         Registry.DimensionCodeFields(TableNo, FieldNames);
         Assert.IsTrue(FieldNames.Count() >= 0, 'Dimension code fields are listed');
+    end;
+
+    /// <summary>#13 AC3: a non-SUPER user with only the Dimensions read role and the base-application read role finds entries.</summary>
+    [Test]
+    procedure Scenario_Issue13_ReadRoleWithBaseReadRoleFindsEntries()
+    var
+        LowerPermissions: Codeunit "Library - Lower Permissions";
+        Reply: JsonObject;
+    begin
+        // [GIVEN] One G/L entry with dimension XDIMT=XVA
+        Initialize();
+        SeedGLEntry(DocumentTok, ValueATok);
+
+        // [WHEN] Finding it as a user holding only BIFROST DIMRead ori, D365 READ and the test platform set
+        LowerPermissions.SetExactPermissionSet('BIFROST DIMRead ori');
+        LowerPermissions.AddPermissionSet('D365 READ');
+        LowerPermissions.AddPermissionSet('Dim Setup Test ori');
+        Reply := Invoke(StrSubstNo('{"target":"G/L Entry","documentNo":"%1"}', DocumentTok));
+        LowerPermissions.SetOutsideO365Scope();
+
+        // [THEN] The read succeeds through the reader's scoped permissions
+        AssertSuccess(Reply);
+        Assert.AreEqual(1, Reply.GetInteger('rowCount'), 'One match');
+        Assert.AreEqual(ValueATok, Reply.GetArray('rows').GetObject(0).GetArray('dimensions').GetObject(0).GetText('value'), 'Dimension value');
     end;
 
     local procedure Initialize()
