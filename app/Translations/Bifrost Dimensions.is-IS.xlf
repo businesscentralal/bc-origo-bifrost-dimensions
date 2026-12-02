@@ -387,6 +387,174 @@
           <note from="Developer" annotates="general" priority="2">is-IS=þrengdu valið</note>
           <note from="Xliff Generator" annotates="general" priority="3">Codeunit Dim Corr Run Impl ori - NamedType TooManyNextLbl</note>
         </trans-unit>
+        <trans-unit id="Codeunit 1637680020 - NamedType 4221581950" size-unit="char" translate="yes" xml:space="preserve">
+          <source>The old dimension set uses blocked dimensions: %1</source>
+          <target>Gamla víddarsettið notar læstar víddir: %1</target>
+          <note from="Developer" annotates="general" priority="2">%1 = the blocked dimensions; is-IS=Gamla víddarsettið notar læstar víddir: %1</note>
+          <note from="Xliff Generator" annotates="general" priority="3">Codeunit Dim Corr Undo Impl ori - NamedType BlockedLbl</note>
+        </trans-unit>
+        <trans-unit id="Codeunit 1637680020 - NamedType 3928552519" size-unit="char" translate="yes" xml:space="preserve">
+          <source>There is no override: correct the rows with Dimensions.Correction.Preview and Dimensions.Correction.Run instead.</source>
+          <target>Ekki er hægt að fara fram hjá þessu: leiðréttu línurnar frekar með Dimensions.Correction.Preview og Dimensions.Correction.Run.</target>
+          <note from="Developer" annotates="general" priority="2">is-IS=Ekki er hægt að fara fram hjá þessu: leiðréttu línurnar frekar með Dimensions.Correction.Preview og Dimensions.Correction.Run.</note>
+          <note from="Xliff Generator" annotates="general" priority="3">Codeunit Dim Corr Undo Impl ori - NamedType BlockedNextLbl</note>
+        </trans-unit>
+        <trans-unit id="Codeunit 1637680020 - NamedType 1068406684" size-unit="char" translate="yes" xml:space="preserve">
+          <source>%1 logged rows of correction %2 were changed later and cannot be undone: %3</source>
+          <target>%1 skráðum línum leiðréttingar %2 var breytt síðar og ekki er hægt að afturkalla þær: %3</target>
+          <note from="Developer" annotates="general" priority="2">%1 = row count, %2 = correction no., %3 = the rows; is-IS=%1 skráðum línum leiðréttingar %2 var breytt síðar og ekki er hægt að afturkalla þær: %3</note>
+          <note from="Xliff Generator" annotates="general" priority="3">Codeunit Dim Corr Undo Impl ori - NamedType ChangedLbl</note>
+        </trans-unit>
+        <trans-unit id="Codeunit 1637680020 - NamedType 141480041" size-unit="char" translate="yes" xml:space="preserve">
+          <source>Undo the later correction first, or correct the listed rows with Dimensions.Correction.Preview and Dimensions.Correction.Run.</source>
+          <target>Afturkallaðu síðari leiðréttinguna fyrst eða leiðréttu línurnar sem eru taldar upp með Dimensions.Correction.Preview og Dimensions.Correction.Run.</target>
+          <note from="Developer" annotates="general" priority="2">is-IS=Afturkallaðu síðari leiðréttinguna fyrst eða leiðréttu línurnar sem eru taldar upp með Dimensions.Correction.Preview og Dimensions.Correction.Run.</note>
+          <note from="Xliff Generator" annotates="general" priority="3">Codeunit Dim Corr Undo Impl ori - NamedType ChangedNextLbl</note>
+        </trans-unit>
+        <trans-unit id="Codeunit 1637680020 - NamedType 1912803430" size-unit="char" translate="yes" xml:space="preserve">
+          <source>%1 %2 (current set %3, logged %4)</source>
+          <target>%1 %2 (núverandi sett %3, skráð %4)</target>
+          <note from="Developer" annotates="general" priority="2">%1 = table, %2 = key, %3 = current set, %4 = logged new set; is-IS=%1 %2 (núverandi sett %3, skráð %4)</note>
+          <note from="Xliff Generator" annotates="general" priority="3">Codeunit Dim Corr Undo Impl ori - NamedType ChangedRowLbl</note>
+        </trans-unit>
+        <trans-unit id="Codeunit 1637680020 - NamedType 237210832" size-unit="char" translate="yes" xml:space="preserve">
+          <source>dimension %1 is on the dimension correction blocked list (%2)</source>
+          <target>víddin %1 er á bannlista víddaleiðréttinga (%2)</target>
+          <note from="Developer" annotates="general" priority="2">%1 = dimension code, %2 = bifrost or microsoft; is-IS=víddin %1 er á bannlista víddaleiðréttinga (%2)</note>
+          <note from="Xliff Generator" annotates="general" priority="3">Codeunit Dim Corr Undo Impl ori - NamedType CorrectionBlockedLbl</note>
+        </trans-unit>
+        <trans-unit id="Codeunit 1637680020 - NamedType 3569966352" maxwidth="250" size-unit="char" translate="yes" xml:space="preserve">
+          <source>Undoes a dimension correction: restores the old dimension sets and the global and shortcut dimension fields on every logged row, and logs the undo as a new correction.</source>
+          <target>Afturkallar víddaleiðréttingu: setur gömlu víddarsettin og alvíddar- og flýtivíddarsvæðin aftur á allar skráðar línur og skráir afturköllunina sem nýja leiðréttingu.</target>
+          <note from="Developer" annotates="general" priority="2">is-IS=Afturkallar víddaleiðréttingu: setur gömlu víddarsettin og alvíddar- og flýtivíddarsvæðin aftur á allar skráðar línur og skráir afturköllunina sem nýja leiðréttingu.</note>
+          <note from="Xliff Generator" annotates="general" priority="3">Codeunit Dim Corr Undo Impl ori - NamedType DescriptionLbl</note>
+        </trans-unit>
+        <trans-unit id="Codeunit 1637680020 - NamedType 2498076358" size-unit="char" translate="yes" xml:space="preserve">
+          <source>dimension %1 is blocked</source>
+          <target>víddin %1 er læst</target>
+          <note from="Developer" annotates="general" priority="2">%1 = dimension code; is-IS=víddin %1 er læst</note>
+          <note from="Xliff Generator" annotates="general" priority="3">Codeunit Dim Corr Undo Impl ori - NamedType DimensionBlockedLbl</note>
+        </trans-unit>
+        <trans-unit id="Codeunit 1637680020 - NamedType 1290244428" size-unit="char" translate="yes" xml:space="preserve">
+          <source>undo dimension correction, reverse correction, restore dimensions, roll back dimensions, correction log, dimension correction, posted documents, analysis views</source>
+          <target>afturkalla víddaleiðréttingu, bakfæra leiðréttingu, endurheimta víddir, færa víddir til baka, leiðréttingarskrá, víddaleiðrétting, bókuð skjöl, greiningarsýnir</target>
+          <note from="Developer" annotates="general" priority="2">is-IS=afturkalla víddaleiðréttingu, bakfæra leiðréttingu, endurheimta víddir, færa víddir til baka, leiðréttingarskrá, víddaleiðrétting, bókuð skjöl, greiningarsýnir</note>
+          <note from="Xliff Generator" annotates="general" priority="3">Codeunit Dim Corr Undo Impl ori - NamedType KeywordsLbl</note>
+        </trans-unit>
+        <trans-unit id="Codeunit 1637680020 - NamedType 1977467297" size-unit="char" translate="yes" xml:space="preserve">
+          <source>correctionNo is missing.</source>
+          <target>correctionNo vantar.</target>
+          <note from="Developer" annotates="general" priority="2">is-IS=correctionNo vantar.</note>
+          <note from="Xliff Generator" annotates="general" priority="3">Codeunit Dim Corr Undo Impl ori - NamedType MissingNoLbl</note>
+        </trans-unit>
+        <trans-unit id="Codeunit 1637680020 - NamedType 2085417748" size-unit="char" translate="yes" xml:space="preserve">
+          <source>Send correctionNo, the number returned by Dimensions.Correction.Run.</source>
+          <target>Sendu correctionNo, númerið úr Dimensions.Correction.Run.</target>
+          <note from="Developer" annotates="general" priority="2">is-IS=Sendu correctionNo, númerið úr Dimensions.Correction.Run.</note>
+          <note from="Xliff Generator" annotates="general" priority="3">Codeunit Dim Corr Undo Impl ori - NamedType MissingNoNextLbl</note>
+        </trans-unit>
+        <trans-unit id="Codeunit 1637680020 - NamedType 3215661880" size-unit="char" translate="yes" xml:space="preserve">
+          <source>%1 %2 (no longer exists)</source>
+          <target>%1 %2 (er ekki lengur til)</target>
+          <note from="Developer" annotates="general" priority="2">%1 = table, %2 = key; is-IS=%1 %2 (er ekki lengur til)</note>
+          <note from="Xliff Generator" annotates="general" priority="3">Codeunit Dim Corr Undo Impl ori - NamedType MissingRowLbl</note>
+        </trans-unit>
+        <trans-unit id="Codeunit 1637680020 - NamedType 2814301266" size-unit="char" translate="yes" xml:space="preserve">
+          <source>and %1 more</source>
+          <target>og %1 til viðbótar</target>
+          <note from="Developer" annotates="general" priority="2">%1 = row count; is-IS=og %1 til viðbótar</note>
+          <note from="Xliff Generator" annotates="general" priority="3">Codeunit Dim Corr Undo Impl ori - NamedType MoreRowsLbl</note>
+        </trans-unit>
+        <trans-unit id="Codeunit 1637680020 - NamedType 4212760260" size-unit="char" translate="yes" xml:space="preserve">
+          <source>correctionNo must be a positive whole number.</source>
+          <target>correctionNo verður að vera jákvæð heiltala.</target>
+          <note from="Developer" annotates="general" priority="2">is-IS=correctionNo verður að vera jákvæð heiltala.</note>
+          <note from="Xliff Generator" annotates="general" priority="3">Codeunit Dim Corr Undo Impl ori - NamedType NoFormatLbl</note>
+        </trans-unit>
+        <trans-unit id="Codeunit 1637680020 - NamedType 2658168242" size-unit="char" translate="yes" xml:space="preserve">
+          <source>Correction %1 has no logged rows to undo.</source>
+          <target>Leiðrétting %1 hefur engar skráðar línur til að afturkalla.</target>
+          <note from="Developer" annotates="general" priority="2">%1 = correction no.; is-IS=Leiðrétting %1 hefur engar skráðar línur til að afturkalla.</note>
+          <note from="Xliff Generator" annotates="general" priority="3">Codeunit Dim Corr Undo Impl ori - NamedType NoLinesLbl</note>
+        </trans-unit>
+        <trans-unit id="Codeunit 1637680020 - NamedType 3511091107" size-unit="char" translate="yes" xml:space="preserve">
+          <source>Nothing to do.</source>
+          <target>Ekkert að gera.</target>
+          <note from="Developer" annotates="general" priority="2">is-IS=Ekkert að gera.</note>
+          <note from="Xliff Generator" annotates="general" priority="3">Codeunit Dim Corr Undo Impl ori - NamedType NoLinesNextLbl</note>
+        </trans-unit>
+        <trans-unit id="Codeunit 1637680020 - NamedType 2344026547" size-unit="char" translate="yes" xml:space="preserve">
+          <source>Submit to POST /queues with the correctionNo returned by Dimensions.Correction.Run. Every logged row must still have the logged New Dimension Set ID; a row changed by a later correction or posting blocks the undo and is listed in the refusal. Undo the later correction first, or correct the rows with Dimensions.Correction.Preview and Run. A Failed background correction can be undone; its completed batches are restored. The undo is itself a correction (Source "undo of &lt;no&gt;"), so it can be undone in turn.</source>
+          <target>Sendu á POST /queues með correctionNo úr Dimensions.Correction.Run. Hver skráð lína verður enn að hafa skráða nýja víddarsettið; lína sem síðari leiðrétting eða bókun breytti hindrar afturköllun og er talin upp í synjuninni. Afturkallaðu síðari leiðréttinguna fyrst eða leiðréttu línurnar með Dimensions.Correction.Preview og Run. Hægt er að afturkalla bakgrunnsleiðréttingu sem mistókst; loknar lotur hennar eru endurheimtar. Afturköllunin er sjálf leiðrétting (Source "undo of &lt;nr&gt;") og því má afturkalla hana líka.</target>
+          <note from="Developer" annotates="general" priority="2">is-IS=Sendu á POST /queues með correctionNo úr Dimensions.Correction.Run. Hver skráð lína verður enn að hafa skráða nýja víddarsettið; lína sem síðari leiðrétting eða bókun breytti hindrar afturköllun og er talin upp í synjuninni. Afturkallaðu síðari leiðréttinguna fyrst eða leiðréttu línurnar með Dimensions.Correction.Preview og Run. Hægt er að afturkalla bakgrunnsleiðréttingu sem mistókst; loknar lotur hennar eru endurheimtar. Afturköllunin er sjálf leiðrétting (Source "undo of &lt;nr&gt;") og því má afturkalla hana líka.</note>
+          <note from="Xliff Generator" annotates="general" priority="3">Codeunit Dim Corr Undo Impl ori - NamedType NotesLbl</note>
+        </trans-unit>
+        <trans-unit id="Codeunit 1637680020 - NamedType 704880291" size-unit="char" translate="yes" xml:space="preserve">
+          <source>Correction %1 does not exist.</source>
+          <target>Leiðrétting %1 er ekki til.</target>
+          <note from="Developer" annotates="general" priority="2">%1 = correction no.; is-IS=Leiðrétting %1 er ekki til.</note>
+          <note from="Xliff Generator" annotates="general" priority="3">Codeunit Dim Corr Undo Impl ori - NamedType NotFoundLbl</note>
+        </trans-unit>
+        <trans-unit id="Codeunit 1637680020 - NamedType 2824518802" size-unit="char" translate="yes" xml:space="preserve">
+          <source>Use the correctionNo returned by Dimensions.Correction.Run.</source>
+          <target>Notaðu correctionNo úr Dimensions.Correction.Run.</target>
+          <note from="Developer" annotates="general" priority="2">is-IS=Notaðu correctionNo úr Dimensions.Correction.Run.</note>
+          <note from="Xliff Generator" annotates="general" priority="3">Codeunit Dim Corr Undo Impl ori - NamedType NotFoundNextLbl</note>
+        </trans-unit>
+        <trans-unit id="Codeunit 1637680020 - NamedType 504247551" size-unit="char" translate="yes" xml:space="preserve">
+          <source>reason must be text.</source>
+          <target>reason verður að vera texti.</target>
+          <note from="Developer" annotates="general" priority="2">is-IS=reason verður að vera texti.</note>
+          <note from="Xliff Generator" annotates="general" priority="3">Codeunit Dim Corr Undo Impl ori - NamedType ReasonFormatLbl</note>
+        </trans-unit>
+        <trans-unit id="Codeunit 1637680020 - NamedType 3037746230" size-unit="char" translate="yes" xml:space="preserve">
+          <source>Send reason as text.</source>
+          <target>Sendu reason sem texta.</target>
+          <note from="Developer" annotates="general" priority="2">is-IS=Sendu reason sem texta.</note>
+          <note from="Xliff Generator" annotates="general" priority="3">Codeunit Dim Corr Undo Impl ori - NamedType ReasonFormatNextLbl</note>
+        </trans-unit>
+        <trans-unit id="Codeunit 1637680020 - NamedType 1427305926" size-unit="char" translate="yes" xml:space="preserve">
+          <source>reason is required by the dimension correction setup.</source>
+          <target>reason er áskilið í uppsetningu víddaleiðréttinga.</target>
+          <note from="Developer" annotates="general" priority="2">is-IS=reason er áskilið í uppsetningu víddaleiðréttinga.</note>
+          <note from="Xliff Generator" annotates="general" priority="3">Codeunit Dim Corr Undo Impl ori - NamedType ReasonMissingLbl</note>
+        </trans-unit>
+        <trans-unit id="Codeunit 1637680020 - NamedType 2789062447" size-unit="char" translate="yes" xml:space="preserve">
+          <source>Send a reason; read requireReason with Dimensions.Setup.Get.</source>
+          <target>Sendu ástæðu; lestu requireReason með Dimensions.Setup.Get.</target>
+          <note from="Developer" annotates="general" priority="2">is-IS=Sendu ástæðu; lestu requireReason með Dimensions.Setup.Get.</note>
+          <note from="Xliff Generator" annotates="general" priority="3">Codeunit Dim Corr Undo Impl ori - NamedType ReasonMissingNextLbl</note>
+        </trans-unit>
+        <trans-unit id="Codeunit 1637680020 - NamedType 803195271" size-unit="char" translate="yes" xml:space="preserve">
+          <source>Correction %1 is still running.</source>
+          <target>Leiðrétting %1 er enn í keyrslu.</target>
+          <note from="Developer" annotates="general" priority="2">%1 = correction no.; is-IS=Leiðrétting %1 er enn í keyrslu.</note>
+          <note from="Xliff Generator" annotates="general" priority="3">Codeunit Dim Corr Undo Impl ori - NamedType RunningLbl</note>
+        </trans-unit>
+        <trans-unit id="Codeunit 1637680020 - NamedType 3405794366" size-unit="char" translate="yes" xml:space="preserve">
+          <source>Wait until the correction is Completed or Failed, then undo it.</source>
+          <target>Bíddu þar til leiðréttingunni er lokið eða hún mistekst og afturkallaðu hana þá.</target>
+          <note from="Developer" annotates="general" priority="2">is-IS=Bíddu þar til leiðréttingunni er lokið eða hún mistekst og afturkallaðu hana þá.</note>
+          <note from="Xliff Generator" annotates="general" priority="3">Codeunit Dim Corr Undo Impl ori - NamedType RunningNextLbl</note>
+        </trans-unit>
+        <trans-unit id="Codeunit 1637680020 - NamedType 4217752459" size-unit="char" translate="yes" xml:space="preserve">
+          <source>Correction %1 is already undone.</source>
+          <target>Leiðrétting %1 hefur þegar verið afturkölluð.</target>
+          <note from="Developer" annotates="general" priority="2">%1 = correction no.; is-IS=Leiðrétting %1 hefur þegar verið afturkölluð.</note>
+          <note from="Xliff Generator" annotates="general" priority="3">Codeunit Dim Corr Undo Impl ori - NamedType UndoneLbl</note>
+        </trans-unit>
+        <trans-unit id="Codeunit 1637680020 - NamedType 134526778" size-unit="char" translate="yes" xml:space="preserve">
+          <source>Nothing to do. To reapply it, undo the undo correction.</source>
+          <target>Ekkert að gera. Til að setja hana aftur á skaltu afturkalla afturköllunina.</target>
+          <note from="Developer" annotates="general" priority="2">is-IS=Ekkert að gera. Til að setja hana aftur á skaltu afturkalla afturköllunina.</note>
+          <note from="Xliff Generator" annotates="general" priority="3">Codeunit Dim Corr Undo Impl ori - NamedType UndoneNextLbl</note>
+        </trans-unit>
+        <trans-unit id="Codeunit 1637680020 - NamedType 3183948835" size-unit="char" translate="yes" xml:space="preserve">
+          <source>value %2 of dimension %1 is blocked</source>
+          <target>gildið %2 í víddinni %1 er læst</target>
+          <note from="Developer" annotates="general" priority="2">%1 = dimension code, %2 = value; is-IS=gildið %2 í víddinni %1 er læst</note>
+          <note from="Xliff Generator" annotates="general" priority="3">Codeunit Dim Corr Undo Impl ori - NamedType ValueBlockedLbl</note>
+        </trans-unit>
         <trans-unit id="Codeunit 390213292 - NamedType 2483530765" size-unit="char" translate="yes" xml:space="preserve">
           <source>The new dimension set breaks the dimension combination rules: %1</source>
           <target>Nýja víddarsettið brýtur reglur um víddasamsetningar: %1</target>

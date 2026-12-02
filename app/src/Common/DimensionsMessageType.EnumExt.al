@@ -42,4 +42,10 @@ enumextension 10076491 "Dimensions Message Type ori" extends "Message Type ori"
         Caption = 'Dimensions.Correction.Get', Locked = true;
         Implementation = "Msg Interface ori" = "Dim Correction Get Impl ori", "Msg Discovery ori" = "Dim Correction Get Impl ori", "Msg Contract ori" = "Dim Correction Get Impl ori";
     }
+    /// <summary>Undoes a dimension correction: restores the logged old dimension sets and logs the undo as a new correction.</summary>
+    value(10076525; "Dimensions.Correction.Undo")
+    {
+        Caption = 'Dimensions.Correction.Undo', Locked = true;
+        Implementation = "Msg Interface ori" = "Dim Corr Undo Impl ori", "Msg Discovery ori" = "Dim Corr Undo Impl ori", "Msg Contract ori" = "Dim Corr Undo Impl ori";
+    }
 }

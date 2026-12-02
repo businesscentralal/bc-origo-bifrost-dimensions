@@ -40,6 +40,9 @@ Tests: 98300-98399
 | Codeunit | 10076513 | Dim Corr Run Impl ori |
 | Codeunit | 10076514 | Dim Corr. Writer ori |
 | Enum value | 10076501 | Dimensions.Correction.Run |
+| Codeunit | 10076525 | Dim Corr Undo Impl ori |
+| Enum value | 10076525 | Dimensions.Correction.Undo |
+| Test codeunit | 98380 | Dim Corr Undo Tst ori |
 | Test codeunit | 98330 | Dim Corr Preview Tst ori |
 | Test codeunit | 98350 | Dim Corr Run Tst ori |
 | Test codeunit | 98351 | Dim Corr Fail Sub ori (manual subscriber that injects a mid-run error) |
