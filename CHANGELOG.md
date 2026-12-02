@@ -5,6 +5,7 @@ All notable changes to Bifrost Dimensions are documented here.
 ## [Unreleased]
 
 ### Fixed
+- `BIFROST DIM ori` (10076486) no longer grants base-application tabledata (#13, AppSource AS0112): the posted ledgers, posted documents and dimension sets are read through scoped `r` Permissions on codeunits 10076494 `Dimensions Find Impl ori` and 10076501 `Dim Corr. Engine ori`, so the Foundation roles extended by 10076489/10076490 carry only this app's objects. A user needs their own base-application read role (for example D365 READ) to read posted data. Tests in 98302 and 98330 run Find and Preview with only `BIFROST DIMRead ori` + D365 READ.
 - Codeunit 98350 restores the previous General Ledger Setup global and shortcut dimension codes, and it deletes only the correction-log rows created by that run.
 - Ordered the permission-test variables in codeunit 98320 to remove CodeCop warning AA0021.
 - Setup messages read Microsoft dimension tables through scoped indirect permissions without extending foreign table grants. Threshold numbers outside the Decimal range return `InvalidParameterFormat` without saving changes.
