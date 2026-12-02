@@ -15,7 +15,7 @@ enum 10076512 "Dim. Correction Status ori"
     {
         Caption = 'Running', Comment = 'is-IS=Í keyrslu';
     }
-    /// <summary>The correction failed and was rolled back.</summary>
+    /// <summary>The background correction failed; completed batches and their log lines remain.</summary>
     value(2; Failed)
     {
         Caption = 'Failed', Comment = 'is-IS=Mistókst';

@@ -96,6 +96,10 @@ codeunit 10076514 "Dim Corr. Writer ori"
     var
         Registry: Codeunit "Dim Target Registry ori";
         CorrectionNo: Integer;
+        StartLineNo: Integer;
+        BatchMode: Boolean;
+        FinishMode: Boolean;
+        TouchedLedger: Boolean;
         RowCount: Integer;
         Reason: Text[250];
         Source: Text[250];
@@ -122,6 +126,36 @@ codeunit 10076514 "Dim Corr. Writer ori"
         Source := NewSource;
     end;
 
+    /// <summary>Makes the next run write one batch into an existing Running correction: it commits nothing itself, adds only this batch's rows and log lines and leaves the status alone.</summary>
+    /// <param name="NewCorrectionNo">The correction log entry the batch belongs to.</param>
+    /// <param name="NewStartLineNo">The log line number the batch continues from.</param>
+    procedure SetupBatch(NewCorrectionNo: Integer; NewStartLineNo: Integer)
+    begin
+        BatchMode := true;
+        FinishMode := false;
+        CorrectionNo := NewCorrectionNo;
+        StartLineNo := NewStartLineNo;
+        Clear(TouchedTables);
+        Clear(TableNames);
+    end;
+
+    /// <summary>Makes the next run finish a background correction: it updates the analysis views when a G/L Entry was corrected and sets the status Completed.</summary>
+    /// <param name="NewCorrectionNo">The correction log entry to complete.</param>
+    /// <param name="GLEntryCorrected">True when any batch corrected a G/L Entry.</param>
+    procedure SetupFinish(NewCorrectionNo: Integer; GLEntryCorrected: Boolean)
+    begin
+        FinishMode := true;
+        BatchMode := false;
+        CorrectionNo := NewCorrectionNo;
+        TouchedLedger := GLEntryCorrected;
+    end;
+
+    /// <summary>An empty row list, for the finishing run of a background correction.</summary>
+    /// <returns>An empty array.</returns>
+    procedure EmptyRows() Rows: JsonArray
+    begin
+    end;
+
     /// <summary>The entry number of the correction log record the run created.</summary>
     /// <returns>The correction number.</returns>
     procedure GetCorrectionNo(): Integer
@@ -137,15 +171,27 @@ codeunit 10076514 "Dim Corr. Writer ori"
         LineNo: Integer;
         ErrorText: Text;
     begin
-        Correction.Init();
-        Correction.Status := Correction.Status::Running;
-        Correction."User ID" := CopyStr(UserId(), 1, MaxStrLen(Correction."User ID"));
-        Correction."Created At" := CurrentDateTime();
-        Correction.Reason := Reason;
-        Correction.Source := Source;
-        Correction."Row Count" := RowCount;
-        Correction.Insert(false);
-        CorrectionNo := Correction."Entry No.";
+        if FinishMode then begin
+            Correction.Get(CorrectionNo);
+            if TouchedLedger then
+                UpdateAnalysisViews();
+            Correction.Status := Correction.Status::Completed;
+            Correction.Modify(false);
+            exit;
+        end;
+        if BatchMode then
+            LineNo := StartLineNo
+        else begin
+            Correction.Init();
+            Correction.Status := Correction.Status::Running;
+            Correction."User ID" := CopyStr(UserId(), 1, MaxStrLen(Correction."User ID"));
+            Correction."Created At" := CurrentDateTime();
+            Correction.Reason := Reason;
+            Correction.Source := Source;
+            Correction."Row Count" := RowCount;
+            Correction.Insert(false);
+            CorrectionNo := Correction."Entry No.";
+        end;
         foreach Item in RunRows do begin
             Row := Item.AsObject();
             LineNo += 10000;
@@ -156,6 +202,8 @@ codeunit 10076514 "Dim Corr. Writer ori"
             WriteRow(Row, LineNo);
             Bump(Row.GetText('table'));
         end;
+        if BatchMode then
+            exit;
         if TouchedTables.ContainsKey('G/L Entry') then
             UpdateAnalysisViews();
         Correction.Status := Correction.Status::Completed;

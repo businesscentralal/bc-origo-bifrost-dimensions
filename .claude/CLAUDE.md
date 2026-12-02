@@ -50,6 +50,12 @@ Tests: 98300-98399
 | Test codeunit | 98320 | Dim Setup Msg Tst ori |
 | Test permission set | 98301 | Dim Setup Test ori |
 | Test codeunit | 98302 | Dim Entries Find Tst ori |
+| Codeunit | 10076520 | Dim Corr Background ori |
+| Codeunit | 10076521 | Dim Correction Get Impl ori |
+| Codeunit | 10076522 | Dim Corr Task Failed ori |
+| Enum value | 10076502 | Dimensions.Correction.Get |
+| Test codeunit | 98370 | Dim Corr Background Tst ori |
+| Test codeunit | 98371 | Dim Corr Skip Task Sub ori |
 
 Every new object is added to this table in the same PR.
 
