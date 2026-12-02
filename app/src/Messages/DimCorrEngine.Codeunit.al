@@ -3,6 +3,26 @@ namespace Origo.Bifrost.Dimensions;
 using Microsoft.Finance.Dimension;
 using Microsoft.Finance.Dimension.Correction;
 using System.Security.Encryption;
+using Microsoft.Assembly.History;
+using Microsoft.Bank.Ledger;
+using Microsoft.Finance.GeneralLedger.Ledger;
+using Microsoft.FixedAssets.Insurance;
+using Microsoft.FixedAssets.Ledger;
+using Microsoft.FixedAssets.Maintenance;
+using Microsoft.Inventory.Counting.Journal;
+using Microsoft.Inventory.Ledger;
+using Microsoft.Inventory.Transfer;
+using Microsoft.Manufacturing.Capacity;
+using Microsoft.Manufacturing.Document;
+using Microsoft.Projects.Project.Ledger;
+using Microsoft.Projects.Project.WIP;
+using Microsoft.Projects.Resources.Ledger;
+using Microsoft.Purchases.History;
+using Microsoft.Purchases.Payables;
+using Microsoft.Sales.FinanceCharge;
+using Microsoft.Sales.History;
+using Microsoft.Sales.Receivables;
+using Microsoft.Sales.Reminder;
 
 /// <summary>
 /// Computes what a dimension correction would do without writing business data: resolves the selection (explicit keys or a
@@ -20,7 +40,58 @@ codeunit 10076501 "Dim Corr. Engine ori"
                   tabledata "Dimension Combination" = r,
                   tabledata "Dimension Value Combination" = r,
                   tabledata "Dim Correction Blocked Setup" = r,
-                  tabledata "Dim. Corr. Blocked Dim. ori" = r;
+                  tabledata "Dim. Corr. Blocked Dim. ori" = r,
+                  tabledata "G/L Entry" = r,
+                  tabledata "Cust. Ledger Entry" = r,
+                  tabledata "Vendor Ledger Entry" = r,
+                  tabledata "Bank Account Ledger Entry" = r,
+                  tabledata "Item Ledger Entry" = r,
+                  tabledata "Value Entry" = r,
+                  tabledata "FA Ledger Entry" = r,
+                  tabledata "Maintenance Ledger Entry" = r,
+                  tabledata "Ins. Coverage Ledger Entry" = r,
+                  tabledata "Capacity Ledger Entry" = r,
+                  tabledata "Res. Ledger Entry" = r,
+                  tabledata "Job Ledger Entry" = r,
+                  tabledata "Job WIP Entry" = r,
+                  tabledata "Job WIP G/L Entry" = r,
+                  tabledata 5907 = r,
+                  tabledata 5908 = r,
+                  tabledata "Phys. Inventory Ledger Entry" = r,
+                  tabledata "Sales Shipment Header" = r,
+                  tabledata "Sales Shipment Line" = r,
+                  tabledata "Sales Invoice Header" = r,
+                  tabledata "Sales Invoice Line" = r,
+                  tabledata "Sales Cr.Memo Header" = r,
+                  tabledata "Sales Cr.Memo Line" = r,
+                  tabledata "Return Receipt Header" = r,
+                  tabledata "Return Receipt Line" = r,
+                  tabledata "Purch. Rcpt. Header" = r,
+                  tabledata "Purch. Rcpt. Line" = r,
+                  tabledata "Purch. Inv. Header" = r,
+                  tabledata "Purch. Inv. Line" = r,
+                  tabledata "Purch. Cr. Memo Hdr." = r,
+                  tabledata "Purch. Cr. Memo Line" = r,
+                  tabledata "Return Shipment Header" = r,
+                  tabledata "Return Shipment Line" = r,
+                  tabledata "Transfer Shipment Header" = r,
+                  tabledata "Transfer Shipment Line" = r,
+                  tabledata "Transfer Receipt Header" = r,
+                  tabledata "Transfer Receipt Line" = r,
+                  tabledata 5990 = r,
+                  tabledata 5991 = r,
+                  tabledata 5992 = r,
+                  tabledata 5993 = r,
+                  tabledata 5994 = r,
+                  tabledata 5995 = r,
+                  tabledata "Issued Reminder Header" = r,
+                  tabledata "Issued Reminder Line" = r,
+                  tabledata "Issued Fin. Charge Memo Header" = r,
+                  tabledata "Issued Fin. Charge Memo Line" = r,
+                  tabledata "Posted Assembly Header" = r,
+                  tabledata "Posted Assembly Line" = r,
+                  tabledata "Production Order" = r,
+                  tabledata "Prod. Order Line" = r;
 
     var
         Registry: Codeunit "Dim Target Registry ori";
