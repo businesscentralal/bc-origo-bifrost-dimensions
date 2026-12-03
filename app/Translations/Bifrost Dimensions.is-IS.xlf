@@ -388,16 +388,22 @@
           <note from="Xliff Generator" annotates="general" priority="3">Codeunit Dim Corr Run Impl ori - NamedType TooManyNextLbl</note>
         </trans-unit>
         <trans-unit id="Codeunit 1637680020 - NamedType 4221581950" size-unit="char" translate="yes" xml:space="preserve">
-          <source>The old dimension set uses blocked dimensions: %1</source>
-          <target>Gamla víddarsettið notar læstar víddir: %1</target>
-          <note from="Developer" annotates="general" priority="2">%1 = the blocked dimensions; is-IS=Gamla víddarsettið notar læstar víddir: %1</note>
+          <source>The old dimension set uses a blocked dimension or value: %1.</source>
+          <target>Gamla víddarsettið notar læsta vídd eða læst gildi: %1.</target>
+          <note from="Developer" annotates="general" priority="2">%1 = the blocked dimensions and values; is-IS=Gamla víddarsettið notar læsta vídd eða læst gildi: %1.</note>
           <note from="Xliff Generator" annotates="general" priority="3">Codeunit Dim Corr Undo Impl ori - NamedType BlockedLbl</note>
         </trans-unit>
         <trans-unit id="Codeunit 1637680020 - NamedType 3928552519" size-unit="char" translate="yes" xml:space="preserve">
-          <source>There is no override: correct the rows with Dimensions.Correction.Preview and Dimensions.Correction.Run instead.</source>
-          <target>Ekki er hægt að fara fram hjá þessu: leiðréttu línurnar frekar með Dimensions.Correction.Preview og Dimensions.Correction.Run.</target>
-          <note from="Developer" annotates="general" priority="2">is-IS=Ekki er hægt að fara fram hjá þessu: leiðréttu línurnar frekar með Dimensions.Correction.Preview og Dimensions.Correction.Run.</note>
+          <source>Unblock the dimension or value in Business Central (Dimensions page), then undo again.</source>
+          <target>Opnaðu víddina eða gildið í Business Central (síðan Víddir) og afturkallaðu svo aftur.</target>
+          <note from="Developer" annotates="general" priority="2">is-IS=Opnaðu víddina eða gildið í Business Central (síðan Víddir) og afturkallaðu svo aftur.</note>
           <note from="Xliff Generator" annotates="general" priority="3">Codeunit Dim Corr Undo Impl ori - NamedType BlockedNextLbl</note>
+        </trans-unit>
+        <trans-unit id="Codeunit 1637680020 - NamedType 489967877" size-unit="char" translate="yes" xml:space="preserve">
+          <source>Remove the dimension from the blocked list with Dimensions.Setup.Set (Bifrost list) or in Microsoft's Dimension Correction setup, then undo again.</source>
+          <target>Fjarlægðu víddina af læsta listanum með Dimensions.Setup.Set (Bifröst-listi) eða í uppsetningu Microsoft víddaleiðréttinga og afturkallaðu svo aftur.</target>
+          <note from="Developer" annotates="general" priority="2">is-IS=Fjarlægðu víddina af læsta listanum með Dimensions.Setup.Set (Bifröst-listi) eða í uppsetningu Microsoft víddaleiðréttinga og afturkallaðu svo aftur.</note>
+          <note from="Xliff Generator" annotates="general" priority="3">Codeunit Dim Corr Undo Impl ori - NamedType CorrectionBlockedNextLbl</note>
         </trans-unit>
         <trans-unit id="Codeunit 1637680020 - NamedType 1068406684" size-unit="char" translate="yes" xml:space="preserve">
           <source>%1 logged rows of correction %2 were changed later and cannot be undone: %3</source>
@@ -418,9 +424,9 @@
           <note from="Xliff Generator" annotates="general" priority="3">Codeunit Dim Corr Undo Impl ori - NamedType ChangedRowLbl</note>
         </trans-unit>
         <trans-unit id="Codeunit 1637680020 - NamedType 237210832" size-unit="char" translate="yes" xml:space="preserve">
-          <source>dimension %1 is on the dimension correction blocked list (%2)</source>
-          <target>víddin %1 er á bannlista víddaleiðréttinga (%2)</target>
-          <note from="Developer" annotates="general" priority="2">%1 = dimension code, %2 = bifrost or microsoft; is-IS=víddin %1 er á bannlista víddaleiðréttinga (%2)</note>
+          <source>The undo changes dimension %1, which is on the dimension correction blocked list (%2).</source>
+          <target>Afturköllunin breytir víddinni %1, sem er á læstum lista víddaleiðréttinga (%2).</target>
+          <note from="Developer" annotates="general" priority="2">%1 = dimension code, %2 = bifrost or microsoft; is-IS=Afturköllunin breytir víddinni %1, sem er á læstum lista víddaleiðréttinga (%2).</note>
           <note from="Xliff Generator" annotates="general" priority="3">Codeunit Dim Corr Undo Impl ori - NamedType CorrectionBlockedLbl</note>
         </trans-unit>
         <trans-unit id="Codeunit 1637680020 - NamedType 3569966352" maxwidth="250" size-unit="char" translate="yes" xml:space="preserve">
