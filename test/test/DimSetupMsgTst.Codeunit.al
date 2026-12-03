@@ -527,6 +527,9 @@ codeunit 98320 "Dim Setup Msg Tst ori"
         Entry := Reply.GetArray('errors').GetObject(Index);
         Assert.AreEqual(ExpectedCode, Entry.GetText('code'), 'Code of error ' + Format(Index) + ': ' + Format(Reply));
         Assert.AreEqual(ExpectedParameter, Entry.GetText('parameter'), 'Parameter of error ' + Format(Index) + ': ' + Format(Reply));
-        Assert.AreEqual(ExpectedReceived, Entry.GetText('received'), 'Received of error ' + Format(Index) + ': ' + Format(Reply));
+        if ExpectedReceived = '' then
+            Assert.IsFalse(Entry.Contains('received'), 'No received value for error ' + Format(Index) + ': ' + Format(Reply))
+        else
+            Assert.AreEqual(ExpectedReceived, Entry.GetText('received'), 'Received of error ' + Format(Index) + ': ' + Format(Reply));
     end;
 }
