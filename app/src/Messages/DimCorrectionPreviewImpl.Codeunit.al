@@ -14,10 +14,13 @@ codeunit 10076500 "Dim Corr Preview Impl ori" implements "Msg Interface ori", "M
     var
         Engine: Codeunit "Dim Corr. Engine ori";
         Registry: Codeunit "Dim Target Registry ori";
+        PartialParameterLbl: Label 'Default false. A documentNo selection is refused as a whole when any row is refused. Set true to write only the ok rows. entryNos selections keep per-row behaviour.', Comment = 'is-IS=Sjálfgefið false. Vali eftir documentNo er hafnað í heild ef einhverri línu er hafnað. Settu true til að skrifa aðeins samþykktar línur. Val eftir entryNos heldur hegðun fyrir hverja línu.';
+        PartialNotesLbl: Label 'For documentNo selections, any refused row refuses the whole document by default. Preview returns documentRefused and documents with status and refusedRows (table, key, reason). Run returns PreconditionFailed before writing or logging any document in the request. Fix the cause, or send allowPartial: true to write only ok rows. Send the same allowPartial in Preview and Run: it is part of previewToken. entryNos selections keep per-row behaviour. The same validation runs before scheduling and before background writes.', Comment = 'is-IS=Við val eftir documentNo er öllu skjalinu sjálfgefið hafnað ef einhverri línu er hafnað. Preview skilar documentRefused og documents með status og refusedRows (tafla, lykill, ástæða). Run skilar PreconditionFailed áður en nokkurt skjal í beiðninni er skrifað eða skráð. Lagaðu orsökina eða sendu allowPartial: true til að skrifa aðeins samþykktar línur. Sendu sama allowPartial í Preview og Run: það er hluti af previewToken. Val eftir entryNos heldur hegðun fyrir hverja línu. Sama athugun fer fram fyrir tímasetningu og áður en skrifað er í bakgrunni.';
         Selection: JsonArray;
         Changes: JsonArray;
         MaxRows: Integer;
         ReasonText: Text;
+        AllowPartial: Boolean;
         DescriptionLbl: Label 'Previews a dimension correction on posted entries and documents: cascade, validation, new dimension sets and a preview token. Nothing is corrected.', MaxLength = 250, Comment = 'is-IS=Forskoðar víddaleiðréttingu á bókuðum færslum og skjölum: dreifingu, sannprófun, ný víddarsett og forskoðunarlykil. Engu er breytt.';
         KeywordsLbl: Label 'dimension correction preview, correct dimensions, change department, remove dimension, posted documents, validation, cascade, preview token', Comment = 'is-IS=forskoðun víddaleiðréttingar, leiðrétta víddir, breyta deild, fjarlægja vídd, bókuð skjöl, sannprófun, dreifing, forskoðunarlykill, víddaleiðrétting';
         NotesLbl: Label 'Submit to POST /queues. Nothing is corrected: only Dimension Set records may be created. A header selection cascades to its lines and, for a documentNo selection, to the ledger entries of that document, only where their dimension set equals the header''s original set; others are skipped with reason "own dimensions". reason is required when the setup says so (Dimensions.Setup.Get). The previewToken is a hash of the selection, the changes and every row''s Dimension Set ID and expires after 30 minutes; above maxRows (default 5000) the call is refused.', Comment = 'is-IS=Sendist á POST /queues. Engu er leiðrétt: aðeins víddarsett geta orðið til. Val á hausi dreifist á línur hans og, við val á documentNo, á færslur skjalsins, aðeins þar sem víddarsettið er það sama og upprunalegt sett hauss; aðrar eru sniðgengnar með ástæðunni "own dimensions". reason er skylda ef uppsetningin krefst þess (Dimensions.Setup.Get). previewToken er hakk af valinu, breytingunum og víddarsetti hverrar línu og rennur út eftir 30 mínútur; yfir maxRows (sjálfgefið 5000) er kallinu hafnað.';
@@ -33,7 +36,7 @@ codeunit 10076500 "Dim Corr Preview Impl ori" implements "Msg Interface ori", "M
         ReasonMissingLbl: Label 'reason is required by the dimension correction setup.', Comment = 'is-IS=Uppsetning víddaleiðréttinga krefst reason.';
         ReasonNextLbl: Label 'Send reason as text, or turn requireReason off with Dimensions.Setup.Set.', Comment = 'is-IS=Sendu reason sem texta, eða slökktu á requireReason með Dimensions.Setup.Set.';
         FormatLbl: Label '%1 has the wrong type.', Comment = '%1 = parameter name; is-IS=%1 er af röngu tagi.';
-        FormatNextLbl: Label 'Send arrays for selection and changes, text for reason and a whole number for maxRows.', Comment = 'is-IS=Sendu fylki fyrir selection og changes, texta fyrir reason og heiltölu fyrir maxRows.';
+        FormatNextLbl: Label 'Send arrays for selection and changes, text for reason, a whole number for maxRows and a boolean for allowPartial.', Comment = 'is-IS=Sendu fylki fyrir selection og changes, texta fyrir reason, heiltölu fyrir maxRows og boole-gildi fyrir allowPartial.';
         MaxRowsLbl: Label 'maxRows must be a whole number from 1 to 100000.', Comment = 'is-IS=maxRows verður að vera heiltala frá 1 til 100000.';
         MaxRowsNextLbl: Label 'Send maxRows between 1 and 100000, or omit it for 5000.', Comment = 'is-IS=Sendu maxRows á bilinu 1 til 100000, eða slepptu því fyrir 5000.';
         TooManyLbl: Label 'The selection has more than %1 rows.', Comment = '%1 = maxRows; is-IS=Valið inniheldur fleiri en %1 línur.';
@@ -94,6 +97,7 @@ codeunit 10076500 "Dim Corr Preview Impl ori" implements "Msg Interface ori", "M
             exit;
         if not ReadRequest(Argument) then
             exit;
+        Engine.SetAllowPartial(AllowPartial);
         if not Engine.Preview(Selection, Changes, MaxRows, Response) then begin
             Argument.RespondWithError(Enum::"Bifrost Error Code ori"::InvalidParameter, StrSubstNo(TooManyLbl, MaxRows), 'selection', '', '', TooManyNextLbl);
             exit;
@@ -129,6 +133,13 @@ codeunit 10076500 "Dim Corr Preview Impl ori" implements "Msg Interface ori", "M
         ReasonOut := ReasonText;
     end;
 
+    /// <summary>Returns whether the validated request permits partially corrected documents.</summary>
+    /// <returns>True only when allowPartial was explicitly true.</returns>
+    procedure GetAllowPartial(): Boolean
+    begin
+        exit(AllowPartial);
+    end;
+
     /// <summary>Validates the request parameters shared by Preview and Run; answers the typed error itself.</summary>
     /// <param name="Argument">Request and response envelope.</param>
     /// <returns>True when selection, changes and reason are valid.</returns>
@@ -138,8 +149,22 @@ codeunit 10076500 "Dim Corr Preview Impl ori" implements "Msg Interface ori", "M
         Request: JsonObject;
         Token: JsonToken;
         Reason: Text;
+        Serialized: Text;
     begin
+        AllowPartial := false;
         Request := Argument.GetRequestJson();
+        if Request.Get('allowPartial', Token) then begin
+            if not Token.IsValue() then begin
+                Argument.RespondWithError(Enum::"Bifrost Error Code ori"::InvalidParameterFormat, StrSubstNo(FormatLbl, 'allowPartial'), 'allowPartial', '', '', FormatNextLbl);
+                exit(false);
+            end;
+            Token.WriteTo(Serialized);
+            if not (Serialized in ['true', 'false']) then begin
+                Argument.RespondWithError(Enum::"Bifrost Error Code ori"::InvalidParameterFormat, StrSubstNo(FormatLbl, 'allowPartial'), 'allowPartial', '', '', FormatNextLbl);
+                exit(false);
+            end;
+            AllowPartial := Token.AsValue().AsBoolean();
+        end;
         if not Request.Get('selection', Token) then begin
             Argument.RespondWithError(Enum::"Bifrost Error Code ori"::MissingParameter, SelectionMissingLbl, 'selection', '', '', SelectionNextLbl);
             exit(false);
@@ -350,6 +375,7 @@ codeunit 10076500 "Dim Corr Preview Impl ori" implements "Msg Interface ori", "M
         Parameter: JsonObject;
     begin
         Parameters.Add(Contracts.Parameter('selection', 'array', true, 'Array of {target, entryNos} (keys of one registry table; a document header cascades to its lines) and/or {documentNo, target} (header, lines and ledger entries of the document). Registry names: ' + Registry.ValidNames() + '.'));
+        Parameters.Add(Contracts.Parameter('allowPartial', 'boolean', false, PartialParameterLbl));
         Parameters.Add(Contracts.Parameter('changes', 'array', true, 'Array of {code, action, value}. action "set" replaces or adds the value; "remove" deletes the dimension from the set.'));
         Parameters.Add(Contracts.Parameter('reason', 'string', false, 'Why the correction is made. Required when the setup has requireReason true (Dimensions.Setup.Get).'));
         Parameter := Contracts.Parameter('maxRows', 'integer', false, 'Largest number of rows the preview may return, 1 to 100000. Default 5000; above it the call is refused with nextStep "narrow the selection".');
@@ -369,6 +395,9 @@ codeunit 10076500 "Dim Corr Preview Impl ori" implements "Msg Interface ori", "M
         Field: JsonObject;
     begin
         Fields.Add(Contracts.ResponseField('status', 'string', 'Success.'));
+        Fields.Add(Contracts.ResponseField('documentRefused', 'boolean', PartialNotesLbl));
+        Fields.Add(Contracts.ResponseField('documents', 'array', PartialNotesLbl));
+        Fields.Add(Contracts.ResponseField('allowPartial', 'boolean', PartialParameterLbl));
         Fields.Add(Contracts.ResponseField('rowCount', 'integer', 'Rows returned.'));
         Fields.Add(Contracts.ResponseField('okCount', 'integer', 'Rows with status ok.'));
         Fields.Add(Contracts.ResponseField('skippedCount', 'integer', 'Rows with status skipped.'));
@@ -408,7 +437,7 @@ codeunit 10076500 "Dim Corr Preview Impl ori" implements "Msg Interface ori", "M
     begin
         Errors.Add(Contracts.ErrorEntry(Enum::"Bifrost Error Code ori"::MissingParameter, 'selection or changes is missing, or reason is missing while the setup requires it.', 'Send the missing parameter; read requireReason with Dimensions.Setup.Get.'));
         Errors.Add(Contracts.ErrorEntry(Enum::"Bifrost Error Code ori"::InvalidParameter, 'Unknown target, a selection item or change without the needed fields, an unknown action, maxRows outside 1-100000, or more rows than maxRows (nextStep "narrow the selection").', 'Follow the parameters chapter; nothing was corrected.'));
-        Errors.Add(Contracts.ErrorEntry(Enum::"Bifrost Error Code ori"::InvalidParameterFormat, 'A parameter has the wrong type.', 'Send arrays and text as described.'));
+        Errors.Add(Contracts.ErrorEntry(Enum::"Bifrost Error Code ori"::InvalidParameterFormat, 'A parameter has the wrong type.', FormatNextLbl));
         exit(true);
     end;
 
@@ -453,14 +482,14 @@ codeunit 10076500 "Dim Corr Preview Impl ori" implements "Msg Interface ori", "M
     /// <summary>Returns the overview contract chapter.</summary>
     procedure GetOverview(var Overview: Text): Boolean
     begin
-        Overview := DescriptionLbl;
+        Overview := DescriptionLbl + ' ' + PartialNotesLbl;
         exit(true);
     end;
 
     /// <summary>Returns the notes contract chapter.</summary>
     procedure GetNotes(var Notes: Text): Boolean
     begin
-        Notes := NotesLbl;
+        Notes := NotesLbl + ' ' + PartialNotesLbl;
         exit(true);
     end;
 }

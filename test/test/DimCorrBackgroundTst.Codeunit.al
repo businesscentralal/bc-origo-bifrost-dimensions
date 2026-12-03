@@ -20,7 +20,8 @@ codeunit 98370 "Dim Corr Background Tst ori"
 {
     Subtype = Test;
     TestPermissions = Disabled;
-    Permissions = tabledata "G/L Entry" = RIMD,
+    Permissions = tabledata "Default Dimension" = RIMD,
+                  tabledata "G/L Entry" = RIMD,
                   tabledata "Sales Invoice Header" = RIMD,
                   tabledata "Sales Invoice Line" = RIMD,
                   tabledata Dimension = RIMD,
@@ -398,6 +399,113 @@ codeunit 98370 "Dim Corr Background Tst ori"
         GlobalLanguage(SavedLanguage);
     end;
 
+    /// <summary>Issue 20 AC6: a refused document above the threshold is rejected before scheduling or logging.</summary>
+    [Test]
+    procedure Scenario_Issue20_AC06_RefusedBeforeScheduling()
+    var
+        SkipTask: Codeunit "Dim Corr Skip Task Sub ori";
+        Reply: JsonObject;
+        GLEntry: Record "G/L Entry";
+        EntryNo: Integer;
+    begin
+        Initialize(2);
+        SeedSalesInvoice(DocumentTok, ValueATok, ValueATok, ValueATok);
+        EntryNo := SeedGLEntryTwo(DocumentTok, ValueATok, '');
+        SetIssue20Rule();
+        BindSubscription(SkipTask);
+        Reply := Invoke(Enum::"Message Type ori"::"Dimensions.Correction.Run", Issue20Request(false));
+        UnbindSubscription(SkipTask);
+        Assert.AreEqual('PreconditionFailed', Reply.GetText('code'), Format(Reply));
+        AssertNoCorrectionLogFromThisRun();
+        GLEntry.Get(EntryNo);
+        Assert.AreEqual(DimensionSetFor(DimensionTok, ValueATok, '', ''), GLEntry."Dimension Set ID", 'No queued writes');
+        Cleanup();
+        Commit();
+    end;
+
+    /// <summary>Issue 20 AC6: the task rechecks document refusal when a rule changes after queuing.</summary>
+    [Test]
+    procedure Scenario_Issue20_AC06_TaskRechecksDocument()
+    var
+        SkipTask: Codeunit "Dim Corr Skip Task Sub ori";
+        Background: Codeunit "Dim Corr Background ori";
+        Correction: Record "Dimension Correction ori";
+        Line: Record "Sales Invoice Line";
+        Reply: JsonObject;
+    begin
+        Initialize(2);
+        SeedSalesInvoice(DocumentTok, ValueATok, ValueATok, ValueATok);
+        SeedGLEntryTwo(DocumentTok, ValueATok, '');
+        BindSubscription(SkipTask);
+        Reply := Invoke(Enum::"Message Type ori"::"Dimensions.Correction.Run", Issue20Request(false));
+        UnbindSubscription(SkipTask);
+        Assert.AreEqual('Running', Reply.GetText('status'), Format(Reply));
+        // The row sets are unchanged, so the stored token still matches; the new rule must stop the task.
+        SetIssue20Rule();
+        Assert.IsFalse(Background.Process(Reply.GetInteger('correctionNo'), 2), 'Document refused before first batch');
+        Correction.Get(Reply.GetInteger('correctionNo'));
+        Assert.AreEqual(Correction.Status::Failed, Correction.Status, 'Failed log');
+        Assert.IsTrue(StrPos(Correction.Error, 'Sales Invoice') > 0, 'Refused row details');
+        Line.Get(DocumentTok, 10000);
+        Assert.AreEqual(DimensionSetFor(DimensionTok, ValueATok, '', ''), Line."Dimension Set ID", 'No sibling written');
+        Cleanup();
+        Commit();
+    end;
+
+    /// <summary>Issue 20 AC2/AC6: allowPartial is persisted and respected by background batches.</summary>
+    [Test]
+    procedure Scenario_Issue20_AC06_TaskKeepsPartialOptIn()
+    var
+        SkipTask: Codeunit "Dim Corr Skip Task Sub ori";
+        Background: Codeunit "Dim Corr Background ori";
+        Correction: Record "Dimension Correction ori";
+        Header: Record "Sales Invoice Header";
+        Line: Record "Sales Invoice Line";
+        Reply: JsonObject;
+    begin
+        Initialize(2);
+        SeedSalesInvoice(DocumentTok, ValueATok, ValueATok, ValueATok);
+        SeedGLEntryTwo(DocumentTok, ValueATok, '');
+        SetIssue20Rule();
+        BindSubscription(SkipTask);
+        Reply := Invoke(Enum::"Message Type ori"::"Dimensions.Correction.Run", Issue20Request(true));
+        UnbindSubscription(SkipTask);
+        Assert.AreEqual('Running', Reply.GetText('status'), Format(Reply));
+        Assert.AreEqual(1, Reply.GetInteger('refusedCount'), 'Header refused');
+        Assert.IsTrue(Background.Process(Reply.GetInteger('correctionNo'), 2), 'Partial background succeeds');
+        Correction.Get(Reply.GetInteger('correctionNo'));
+        Assert.AreEqual(Correction.Status::Completed, Correction.Status, 'Completed');
+        Assert.AreEqual(3, Correction."Row Count", 'Two lines and G/L entry');
+        Header.Get(DocumentTok);
+        Assert.AreEqual(DimensionSetFor(DimensionTok, ValueATok, '', ''), Header."Dimension Set ID", 'Header unchanged');
+        Line.Get(DocumentTok, 10000);
+        Assert.AreEqual(DimensionSetFor(DimensionTok, ValueBTok, '', ''), Line."Dimension Set ID", 'Line written');
+        Cleanup();
+        Commit();
+    end;
+
+    local procedure SetIssue20Rule()
+    var
+        Header: Record "Sales Invoice Header";
+        DefaultDimension: Record "Default Dimension";
+    begin
+        Header.Get(DocumentTok);
+        Header."Sell-to Customer No." := 'XDIMT-C';
+        Header.Modify(false);
+        DefaultDimension.Init();
+        DefaultDimension."Table ID" := 18;
+        DefaultDimension."No." := 'XDIMT-C';
+        DefaultDimension."Dimension Code" := DimensionTok;
+        DefaultDimension."Dimension Value Code" := ValueATok;
+        DefaultDimension."Value Posting" := DefaultDimension."Value Posting"::"Same Code";
+        DefaultDimension.Insert(false);
+    end;
+
+    local procedure Issue20Request(AllowPartial: Boolean): Text
+    begin
+        exit(StrSubstNo('{"selection":[{"documentNo":"%1"}],"changes":[{"code":"%2","action":"set","value":"%3"}],"allowPartial":%4}', DocumentTok, DimensionTok, ValueBTok, Format(AllowPartial, 0, 9)));
+    end;
+
     local procedure RunBody(): Text
     begin
         exit('{"selection":[{"target":"G/L Entry","entryNos":[%1,%2]}],"changes":[{"code":"XDIMT","action":"set","value":"XVB"}],"reason":"r"}');
@@ -454,6 +562,7 @@ codeunit 98370 "Dim Corr Background Tst ori"
 
     local procedure Cleanup()
     var
+        DefaultDimension: Record "Default Dimension";
         GLEntry: Record "G/L Entry";
         InvoiceHeader: Record "Sales Invoice Header";
         InvoiceLine: Record "Sales Invoice Line";
@@ -463,6 +572,9 @@ codeunit 98370 "Dim Corr Background Tst ori"
         CorrectionLine: Record "Dim. Correction Line ori";
         GeneralLedgerSetup: Record "General Ledger Setup";
     begin
+        DefaultDimension.SetRange("Table ID", 18);
+        DefaultDimension.SetRange("No.", 'XDIMT-C');
+        DefaultDimension.DeleteAll(false);
         GLEntry.SetFilter("Document No.", 'XDIMT*');
         GLEntry.DeleteAll(false);
         InvoiceHeader.SetFilter("No.", 'XDIMT*');

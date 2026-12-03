@@ -16,6 +16,10 @@ codeunit 10076513 "Dim Corr Run Impl ori" implements "Msg Interface ori", "Msg D
 
     var
         Registry: Codeunit "Dim Target Registry ori";
+        PartialParameterLbl: Label 'Default false. A documentNo selection is refused as a whole when any row is refused. Set true to write only the ok rows. entryNos selections keep per-row behaviour.', Comment = 'is-IS=Sjálfgefið false. Vali eftir documentNo er hafnað í heild ef einhverri línu er hafnað. Settu true til að skrifa aðeins samþykktar línur. Val eftir entryNos heldur hegðun fyrir hverja línu.';
+        PartialNotesLbl: Label 'For documentNo selections, any refused row refuses the whole document by default. Preview returns documentRefused and documents with status and refusedRows (table, key, reason). Run returns PreconditionFailed before writing or logging any document in the request. Fix the cause, or send allowPartial: true to write only ok rows. Send the same allowPartial in Preview and Run: it is part of previewToken. entryNos selections keep per-row behaviour. The same validation runs before scheduling and before background writes.', Comment = 'is-IS=Við val eftir documentNo er öllu skjalinu sjálfgefið hafnað ef einhverri línu er hafnað. Preview skilar documentRefused og documents með status og refusedRows (tafla, lykill, ástæða). Run skilar PreconditionFailed áður en nokkurt skjal í beiðninni er skrifað eða skráð. Lagaðu orsökina eða sendu allowPartial: true til að skrifa aðeins samþykktar línur. Sendu sama allowPartial í Preview og Run: það er hluti af previewToken. Val eftir entryNos heldur hegðun fyrir hverja línu. Sama athugun fer fram fyrir tímasetningu og áður en skrifað er í bakgrunni.';
+        DocumentRefusedLbl: Label 'The request contains a refused document. Nothing was written. Refused rows (table, key, reason): %1', Comment = '%1 = document verdicts with refused rows; is-IS=Beiðnin inniheldur skjal sem var hafnað. Ekkert var skrifað. Línur sem var hafnað (tafla, lykill, ástæða): %1';
+        DocumentRefusedNextLbl: Label 'Fix the cause and preview again, or send allowPartial: true to write only the ok rows.', Comment = 'is-IS=Lagaðu orsökina og forskoðaðu aftur, eða sendu allowPartial: true til að skrifa aðeins samþykktar línur.';
         DescriptionLbl: Label 'Applies a previewed dimension correction to posted entries and documents and records it in the correction log. Large ones run in the background. Undoable.', MaxLength = 250, Comment = 'is-IS=Framkvæmir forskoðaða víddaleiðréttingu á bókuðum færslum og skjölum og skráir hana í leiðréttingarskrána. Stórar keyrast í bakgrunni. Hægt að afturkalla.';
         KeywordsLbl: Label 'dimension correction, run correction, apply dimension change, correct dimensions, change department, correction log, posted documents, analysis views', Comment = 'is-IS=víddaleiðrétting, framkvæma leiðréttingu, breyta víddum, leiðrétta víddir, breyta deild, leiðréttingarskrá, bókuð skjöl, greiningarsýnir';
         NotesLbl: Label 'Submit to POST /queues with the same selection, changes and reason as Dimensions.Correction.Preview, and the previewToken from it. The preview is recomputed; if the token no longer matches (any row''s Dimension Set ID changed) the call is refused with PreconditionFailed and nextStep "preview again". Only rows with status ok are written; skipped and refused rows never are. At or below backgroundThreshold, the correction is one transaction: any error rolls everything back and names the row. The correction is logged (correctionNo). When a G/L Entry was corrected, analysis views that include a changed dimension are rebuilt and listed in analysisViews. More ok rows than the setup''s backgroundThreshold are run in the background: the correction is logged with status Running, a background task writes it in batches of 500 rows (each batch committed with its own log lines) and the response returns correctionNo and status "Running" at once. Follow it with Dimensions.Correction.Get; it ends Completed, or Failed with the error, and the batches written before a failure stay logged so Undo can restore them. A background run reports no analysisViews; the views that include a changed dimension are rebuilt when it completes.', Comment = 'is-IS=Sendist á POST /queues með sama selection, changes og reason og í Dimensions.Correction.Preview og previewToken þaðan. Forskoðunin er endurreiknuð; ef lykillinn passar ekki lengur (víddarsett einhverrar línu breyttist) er kallinu hafnað með PreconditionFailed og nextStep "preview again". Aðeins línur með stöðuna ok eru skrifaðar; sniðgengnar og hafnaðar línur aldrei. Við eða undir backgroundThreshold er leiðréttingin ein færsla: öll villa afturkallar allt og nefnir línuna. Leiðréttingin er skráð (correctionNo). Þegar G/L Entry var leiðrétt eru greiningarsýnir sem innihalda breytta vídd endurbyggðar og taldar upp í analysisViews. Fleiri ok línur en backgroundThreshold í uppsetningu eru keyrðar í bakgrunni: leiðréttingin er skráð með stöðuna Running, bakgrunnsverk skrifar hana í lotum með 500 línum (hver lota er vistuð með eigin skráarlínum) og svarið skilar strax correctionNo og status "Running". Fylgstu með með Dimensions.Correction.Get; hún endar sem Completed, eða Failed með villunni, og lotur sem voru skrifaðar fyrir bilun haldast skráðar svo Undo geti endurheimt þær. Bakgrunnskeyrsla skilar ekki analysisViews; greiningarsýnir sem innihalda breytta vídd eru endurbyggðar þegar henni lýkur.';
@@ -100,6 +104,7 @@ codeunit 10076513 "Dim Corr Run Impl ori" implements "Msg Interface ori", "Msg D
         Reason: Text;
         SentToken: Text;
         OkCount: Integer;
+        RefusedDetails: Text;
     begin
         if not PreviewImpl.ReadRequest(Argument) then
             exit;
@@ -110,12 +115,18 @@ codeunit 10076513 "Dim Corr Run Impl ori" implements "Msg Interface ori", "Msg D
                 Argument.RespondWithError(Enum::"Bifrost Error Code ori"::InvalidParameterFormat, TokenFormatLbl, 'previewToken', '', '', TokenFormatNextLbl);
                 exit;
             end;
+        Engine.SetAllowPartial(PreviewImpl.GetAllowPartial());
         if not Engine.Preview(Selection, Changes, 100000, Preview) then begin
             Argument.RespondWithError(Enum::"Bifrost Error Code ori"::InvalidParameter, StrSubstNo(TooManyLbl, 100000), 'selection', '', '', TooManyNextLbl);
             exit;
         end;
         if (SentToken <> '') and (SentToken <> Preview.GetText('previewToken')) then begin
             Argument.RespondWithError(Enum::"Bifrost Error Code ori"::PreconditionFailed, StaleLbl, 'previewToken', '', '', PreviewAgainLbl);
+            exit;
+        end;
+        if Preview.GetBoolean('documentRefused') then begin
+            Preview.GetArray('documents').WriteTo(RefusedDetails);
+            Argument.RespondWithError(Enum::"Bifrost Error Code ori"::PreconditionFailed, StrSubstNo(DocumentRefusedLbl, RefusedDetails), 'selection', '', '', DocumentRefusedNextLbl);
             exit;
         end;
         OkCount := Preview.GetInteger('okCount');
@@ -152,6 +163,7 @@ codeunit 10076513 "Dim Corr Run Impl ori" implements "Msg Interface ori", "Msg D
             end;
         Request.Add('selection', Selection);
         Request.Add('changes', Changes);
+        Request.Add('allowPartial', Preview.GetBoolean('allowPartial'));
         Request.Add('previewToken', Preview.GetText('previewToken'));
         Correction.Init();
         Correction.Status := Correction.Status::Running;
@@ -259,6 +271,7 @@ codeunit 10076513 "Dim Corr Run Impl ori" implements "Msg Interface ori", "Msg D
         Contracts: Codeunit "Msg Contract Mgt ori";
     begin
         Parameters.Add(Contracts.Parameter('selection', 'array', true, 'The same selection as Dimensions.Correction.Preview: array of {target, entryNos} and/or {documentNo, target}. Registry names: ' + Registry.ValidNames() + '.'));
+        Parameters.Add(Contracts.Parameter('allowPartial', 'boolean', false, PartialParameterLbl));
         Parameters.Add(Contracts.Parameter('changes', 'array', true, 'The same changes as the preview: array of {code, action, value}; action "set" or "remove".'));
         Parameters.Add(Contracts.Parameter('reason', 'string', false, 'Why the correction is made; stored in the correction log. Required when the setup has requireReason true (Dimensions.Setup.Get).'));
         Parameters.Add(Contracts.Parameter('previewToken', 'string', false, 'The previewToken from Dimensions.Correction.Preview. When sent, the preview is recomputed and the run is refused with PreconditionFailed if it no longer matches.'));
@@ -301,7 +314,8 @@ codeunit 10076513 "Dim Corr Run Impl ori" implements "Msg Interface ori", "Msg D
     begin
         Errors.Add(Contracts.ErrorEntry(Enum::"Bifrost Error Code ori"::MissingParameter, 'selection or changes is missing, or reason is missing while the setup requires it.', 'Send the missing parameter; read requireReason with Dimensions.Setup.Get.'));
         Errors.Add(Contracts.ErrorEntry(Enum::"Bifrost Error Code ori"::InvalidParameter, 'Unknown target, a selection item or change without the needed fields, or an unknown action.', 'Follow the parameters chapter; nothing was corrected.'));
-        Errors.Add(Contracts.ErrorEntry(Enum::"Bifrost Error Code ori"::InvalidParameterFormat, 'A parameter has the wrong type.', 'Send arrays and text as described.'));
+        Errors.Add(Contracts.ErrorEntry(Enum::"Bifrost Error Code ori"::InvalidParameterFormat, 'A parameter has the wrong type.', 'Send arrays and text as described; allowPartial must be a JSON boolean.'));
+        Errors.Add(Contracts.ErrorEntry(Enum::"Bifrost Error Code ori"::PreconditionFailed, PartialNotesLbl, DocumentRefusedNextLbl));
         Errors.Add(Contracts.ErrorEntry(Enum::"Bifrost Error Code ori"::PreconditionFailed, 'The previewToken is stale (nextStep "preview again"), no row can be corrected, or a background run is needed but background tasks cannot be created.', 'Preview again or narrow the selection.'));
         Errors.Add(Contracts.ErrorEntry(Enum::"Bifrost Error Code ori"::BusinessCentralError, 'A row failed while writing; the message names the table and key. At or below backgroundThreshold, everything is rolled back and no log entry remains. Above the threshold, Dimensions.Correction.Get reports status Failed with the error; completed batches and their log lines remain.', 'For a synchronous failure, fix or leave out the named row and preview again. For a failed background correction, inspect its recorded lines before retrying; completed batches have already changed those rows.'));
         exit(true);
@@ -364,7 +378,7 @@ codeunit 10076513 "Dim Corr Run Impl ori" implements "Msg Interface ori", "Msg D
     /// <returns>True.</returns>
     procedure GetOverview(var Overview: Text): Boolean
     begin
-        Overview := DescriptionLbl;
+        Overview := DescriptionLbl + ' ' + PartialNotesLbl;
         exit(true);
     end;
 
@@ -373,7 +387,7 @@ codeunit 10076513 "Dim Corr Run Impl ori" implements "Msg Interface ori", "Msg D
     /// <returns>True.</returns>
     procedure GetNotes(var Notes: Text): Boolean
     begin
-        Notes := NotesLbl;
+        Notes := NotesLbl + ' ' + PartialNotesLbl;
         exit(true);
     end;
 }

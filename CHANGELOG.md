@@ -5,6 +5,7 @@ All notable changes to Bifrost Dimensions are documented here.
 ## [Unreleased]
 
 ### Changed
+- `Dimensions.Correction.Preview` / `Run` (#20, DT-G316): a refused row in any `documentNo` selection now refuses the whole request before any correction is written or logged, including background requests. Preview reports document verdicts and refused rows. Optional boolean `allowPartial` (default false) restores per-row writes when true and is part of the preview token. `entryNos` keeps its existing behavior. No new object IDs.
 - Release preparation for 28.0.0: Foundation minimum raised from 28.0.16.0 to 28.0.19.0 (app and test app), same floor as the other feature apps; Runtime Package workflow synced with core (one package per BC major, bc28 and bc29).
 
 ### Fixed
