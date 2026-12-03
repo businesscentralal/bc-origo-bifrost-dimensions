@@ -10,6 +10,7 @@ using Microsoft.Sales.Receivables;
 using System.TestLibraries.Security.AccessControl;
 using System.TestLibraries.Utilities;
 using System.Security.User;
+using System.Utilities;
 
 /// <summary>
 /// Tests Dimensions.Correction.Preview: the cascade rule, every validation rule, set and remove, the reason requirement,
@@ -531,7 +532,7 @@ codeunit 98330 "Dim Corr Preview Tst ori"
 
     local procedure PreviewPeriodEntry(EntryNo: Integer): JsonObject
     begin
-        exit(Invoke(StrSubstNo('{"selection":[{"target":"G/L Entry","entryNos":[%1]}],"changes":[{"code":"%2","action":"set","value":"%3"}]}', EntryNo, DimensionTok, ValueBTok)));
+        exit(InvokeInCurrentLanguage(Enum::"Message Type ori"::"Dimensions.Correction.Preview", StrSubstNo('{"selection":[{"target":"G/L Entry","entryNos":[%1]}],"changes":[{"code":"%2","action":"set","value":"%3"}]}', EntryNo, DimensionTok, ValueBTok)));
     end;
 
     local procedure FirstFailure(Reply: JsonObject): JsonObject
@@ -563,6 +564,24 @@ codeunit 98330 "Dim Corr Preview Tst ori"
     local procedure RowReason(Reply: JsonObject; TableName: Text; KeyField: Text; KeyValue: Text): Text
     begin
         exit(RowFor(Reply, TableName, KeyField, KeyValue).GetText('reason'));
+    end;
+
+    // Message types have no page action. Dispatch with an explicit LCID rather than the company's default language.
+    local procedure InvokeInCurrentLanguage(MessageType: Enum "Message Type ori"; Body: Text) Reply: JsonObject
+    var
+        Dispatcher: Codeunit "Dispatcher ori";
+        ResponseBlob: Codeunit "Temp Blob";
+        Request: BigText;
+        ResponseStream: InStream;
+        TaskId: Guid;
+        MessageId: Guid;
+        ResponseType: Text[100];
+        ResponseTime: Duration;
+    begin
+        Request.AddText(Body);
+        Dispatcher.EnqueueAndProcess(MessageType, Enum::"Message Version ori"::"1.0", '', 'XDIM21TST', 'application/json', Request, TaskId, GlobalLanguage(), MessageId, ResponseBlob, ResponseType, ResponseTime, true);
+        ResponseBlob.CreateInStream(ResponseStream);
+        Assert.IsTrue(Reply.ReadFrom(ResponseStream), 'Structured response in the requested language');
     end;
 
     local procedure SavePeriod(var SavedGL: Record "General Ledger Setup"; var SavedUser: Record "User Setup"; var HadUser: Boolean)

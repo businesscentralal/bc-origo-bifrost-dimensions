@@ -10,6 +10,7 @@ using Origo.Bifrost.Dimensions;
 using System.TestLibraries.Security.AccessControl;
 using System.TestLibraries.Utilities;
 using System.Security.User;
+using System.Utilities;
 
 /// <summary>
 /// Tests Dimensions.Correction.Undo: the undo restores the sets and the global and shortcut fields and is logged as a new
@@ -365,11 +366,11 @@ codeunit 98380 "Dim Corr Undo Tst ori"
                 GlobalLanguage(1033)
             else
                 GlobalLanguage(1039);
-            Reply := Invoke(StrSubstNo('{"correctionNo":%1,"reason":"Xperiod test"}', CorrectionNo));
+            Reply := InvokeInCurrentLanguage(Enum::"Message Type ori"::"Dimensions.Correction.Undo", StrSubstNo('{"correctionNo":%1,"reason":"Xperiod test"}', CorrectionNo));
             Assert.AreEqual('PreconditionFailed', Reply.GetText('code'), 'Closed period refusal');
-            Assert.IsTrue(Reply.GetText('message').Contains('G/L Entry'), 'Names refused row');
-            Assert.IsTrue(Reply.GetText('message').Contains(Format(20260115D)), 'Names posting date');
-            Assert.IsTrue(Reply.GetText('message').Contains(Format(20260116D)), 'Names period');
+            Assert.IsTrue(Reply.GetText('error').Contains('G/L Entry'), 'Names refused row');
+            Assert.IsTrue(Reply.GetText('error').Contains(Format(20260115D)), 'Names posting date');
+            Assert.IsTrue(Reply.GetText('error').Contains(Format(20260116D)), 'Names period');
             Assert.AreEqual(LogCount, Correction.Count(), 'No undo log');
             GLEntry.Get(EntryNo);
             Assert.AreEqual(DimensionSetFor(ValueBTok), GLEntry."Dimension Set ID", 'Closed row unchanged');
@@ -386,6 +387,24 @@ codeunit 98380 "Dim Corr Undo Tst ori"
         Assert.AreEqual(DimensionSetFor(ValueATok), GLEntry."Dimension Set ID", 'Old set restored');
         RestorePeriod(SavedGL, SavedUser, HadUser);
         Cleanup();
+    end;
+
+    // Message types have no page action. Dispatch with an explicit LCID rather than the company's default language.
+    local procedure InvokeInCurrentLanguage(MessageType: Enum "Message Type ori"; Body: Text) Reply: JsonObject
+    var
+        Dispatcher: Codeunit "Dispatcher ori";
+        ResponseBlob: Codeunit "Temp Blob";
+        Request: BigText;
+        ResponseStream: InStream;
+        TaskId: Guid;
+        MessageId: Guid;
+        ResponseType: Text[100];
+        ResponseTime: Duration;
+    begin
+        Request.AddText(Body);
+        Dispatcher.EnqueueAndProcess(MessageType, Enum::"Message Version ori"::"1.0", '', 'XDIM21TST', 'application/json', Request, TaskId, GlobalLanguage(), MessageId, ResponseBlob, ResponseType, ResponseTime, true);
+        ResponseBlob.CreateInStream(ResponseStream);
+        Assert.IsTrue(Reply.ReadFrom(ResponseStream), 'Structured response in the requested language');
     end;
 
     local procedure SavePeriod(var SavedGL: Record "General Ledger Setup"; var SavedUser: Record "User Setup"; var HadUser: Boolean)
