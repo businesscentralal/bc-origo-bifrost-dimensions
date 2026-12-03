@@ -70,6 +70,8 @@ codeunit 98370 "Dim Corr Background Tst ori"
         // [THEN] Three rows run in the background
         Assert.AreEqual('Running', Reply.GetText('status'), Format(Reply));
         Cleanup();
+        AssertLedgerSetupRestored();
+        AssertNoCorrectionLogFromThisRun();
         Commit();
     end;
 
@@ -105,6 +107,8 @@ codeunit 98370 "Dim Corr Background Tst ori"
         GLEntry.Get(Entries[1]);
         Assert.AreEqual(DimensionSetFor(DimensionTok, ValueATok, '', ''), GLEntry."Dimension Set ID", 'Not corrected yet');
         Cleanup();
+        AssertLedgerSetupRestored();
+        AssertNoCorrectionLogFromThisRun();
         Commit();
     end;
 
@@ -149,6 +153,8 @@ codeunit 98370 "Dim Corr Background Tst ori"
         end;
         Assert.IsFalse(Background.Process(Correction."Entry No.", 2), 'A completed correction is not processed again');
         Cleanup();
+        AssertLedgerSetupRestored();
+        AssertNoCorrectionLogFromThisRun();
         Commit();
     end;
 
@@ -196,6 +202,8 @@ codeunit 98370 "Dim Corr Background Tst ori"
         GLEntry.GetBySystemId(CorrectionLine."Record SystemId");
         Assert.AreEqual(GLEntry."Dimension Set ID", CorrectionLine."New Dimension Set ID", 'The log line matches the written row');
         Cleanup();
+        AssertLedgerSetupRestored();
+        AssertNoCorrectionLogFromThisRun();
         Commit();
     end;
 
@@ -234,6 +242,8 @@ codeunit 98370 "Dim Corr Background Tst ori"
         GLEntry.Get(Entries[1]);
         Assert.AreEqual(DimensionSetFor(DimensionTok, ValueATok, '', ''), GLEntry."Dimension Set ID", 'Row untouched');
         Cleanup();
+        AssertLedgerSetupRestored();
+        AssertNoCorrectionLogFromThisRun();
         Commit();
     end;
 
@@ -301,6 +311,8 @@ codeunit 98370 "Dim Corr Background Tst ori"
         Reply := Invoke(Enum::"Message Type ori"::"Dimensions.Correction.Get", '{"correctionNo":2147483000}');
         Assert.AreEqual('RecordNotFound', Reply.GetText('code'), Format(Reply));
         Cleanup();
+        AssertLedgerSetupRestored();
+        AssertNoCorrectionLogFromThisRun();
         Commit();
     end;
 
@@ -350,6 +362,8 @@ codeunit 98370 "Dim Corr Background Tst ori"
         Reply := Invoke(Enum::"Message Type ori"::"Dimensions.Correction.Get", StrSubstNo('{"correctionNo":%1,"includeLines":"yes"}', CorrectionNo));
         Assert.AreEqual('InvalidParameterFormat', Reply.GetText('code'), Format(Reply));
         Cleanup();
+        AssertLedgerSetupRestored();
+        AssertNoCorrectionLogFromThisRun();
         Commit();
     end;
 
@@ -435,6 +449,8 @@ codeunit 98370 "Dim Corr Background Tst ori"
             LedgerSetupSaved := true;
         end;
         Cleanup();
+        AssertLedgerSetupRestored();
+        AssertNoCorrectionLogFromThisRun();
         SetSetup(Threshold);
         InsertDimension(DimensionTok);
         InsertDimension(OtherDimensionTok);
@@ -611,23 +627,5 @@ codeunit 98370 "Dim Corr Background Tst ori"
     end;
 
 
-    local procedure SeedSalesInvoice(DocumentNo: Text; HeaderValue: Text; LineOneValue: Text; LineTwoValue: Text)
-    var
-        Header: Record "Sales Invoice Header";
-        Line: Record "Sales Invoice Line";
-    begin
-        Header.Init();
-        Header."No." := CopyStr(DocumentNo, 1, MaxStrLen(Header."No."));
-        Header."Posting Date" := 20260115D;
-        Header."Dimension Set ID" := DimensionSetFor(DimensionTok, HeaderValue, '', '');
-        Header.Insert(false);
-        Line.Init();
-        Line."Document No." := Header."No.";
-        Line."Line No." := 10000;
-        Line."Dimension Set ID" := DimensionSetFor(DimensionTok, LineOneValue, '', '');
-        Line.Insert(false);
-        Line."Line No." := 20000;
-        Line."Dimension Set ID" := DimensionSetFor(DimensionTok, LineTwoValue, '', '');
-        Line.Insert(false);
-    end;
+
 }

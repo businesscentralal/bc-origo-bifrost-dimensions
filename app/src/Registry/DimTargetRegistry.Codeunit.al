@@ -9,6 +9,10 @@ codeunit 10076493 "Dim Target Registry ori" implements "Dim. Correction Target o
 {
     Access = Internal;
 
+    var
+        GlobalDimensionFieldTok: Label 'Global Dimension %1 Code', Locked = true;
+        ShortcutDimensionFieldTok: Label 'Shortcut Dimension %1 Code', Locked = true;
+
     /// <summary>Describes one registry target as a JSON object (names, table numbers, field names, line link).</summary>
     /// <param name="Target">The registry value to describe.</param>
     /// <returns>The descriptor; empty when the target is not known to this registry.</returns>
@@ -85,9 +89,8 @@ codeunit 10076493 "Dim Target Registry ori" implements "Dim. Correction Target o
                 Descriptor := Document(Target, 5405, 'Source No.', 5406, 'Prod. Order No.');
         end;
         if Descriptor.Contains('tableNo') then begin
-            if Target = Target::"Job WIP Entry" then begin
+            if Target = Target::"Job WIP Entry" then
                 Descriptor.Replace('postingDateField', 'WIP Posting Date');
-            end;
             if Target = Target::"Production Order" then begin
                 Descriptor.Replace('postingDateField', 'Finished Date');
                 Descriptor.Add('statusField', 'Status');
@@ -196,7 +199,7 @@ codeunit 10076493 "Dim Target Registry ori" implements "Dim. Correction Target o
         for Index := 1 to RecRef.FieldCount() do begin
             FieldRef := RecRef.FieldIndex(Index);
             for Number := 1 to 8 do
-                if (FieldRef.Name() = StrSubstNo('Global Dimension %1 Code', Number)) or (FieldRef.Name() = StrSubstNo('Shortcut Dimension %1 Code', Number)) then
+                if (FieldRef.Name() = StrSubstNo(GlobalDimensionFieldTok, Number)) or (FieldRef.Name() = StrSubstNo(ShortcutDimensionFieldTok, Number)) then
                     FieldNames.Add(FieldRef.Name());
         end;
         RecRef.Close();

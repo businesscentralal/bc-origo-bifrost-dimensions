@@ -4,10 +4,12 @@ using Origo.Bifrost;
 using Origo.Bifrost.Dimensions;
 using Microsoft.Finance.Dimension;
 using Microsoft.Finance.GeneralLedger.Ledger;
+using Microsoft.Finance.GeneralLedger.Setup;
 using Microsoft.Sales.History;
 using Microsoft.Sales.Receivables;
 using System.TestLibraries.Security.AccessControl;
 using System.TestLibraries.Utilities;
+using System.Security.User;
 
 /// <summary>
 /// Tests Dimensions.Correction.Preview: the cascade rule, every validation rule, set and remove, the reason requirement,
@@ -17,7 +19,8 @@ codeunit 98330 "Dim Corr Preview Tst ori"
 {
     Subtype = Test;
     TestPermissions = Disabled;
-    Permissions = tabledata "G/L Entry" = RIMD,
+    Permissions = tabledata "User Setup" = RIMD,
+                  tabledata "G/L Entry" = RIMD,
                   tabledata "Cust. Ledger Entry" = RIMD,
                   tabledata "Sales Invoice Header" = RIMD,
                   tabledata "Sales Invoice Line" = RIMD,
@@ -25,7 +28,8 @@ codeunit 98330 "Dim Corr Preview Tst ori"
                   tabledata "Dimension Value" = RIMD,
                   tabledata "Dimension Set Entry" = RIMD,
                   tabledata "Dimension Combination" = RIMD,
-                  tabledata "Default Dimension" = RIMD;
+                  tabledata "Default Dimension" = RIMD,
+                  tabledata "General Ledger Setup" = RIMD;
 
     var
         Assert: Codeunit "Library Assert";
@@ -398,13 +402,145 @@ codeunit 98330 "Dim Corr Preview Tst ori"
         Assert.AreEqual('ok', RowStatus(Reply, 'G/L Entry', 'Entry No.', Format(EntryNo)), 'Entry with the header set');
     end;
 
+    /// <summary>#21 AC1/AC5/AC7: both closed sides refuse with localized date, range, source and a recovery instruction.</summary>
+    [Test]
+    procedure Scenario_21_AC01_ClosedPeriodRefusesBothSides()
+    var
+        SavedGL: Record "General Ledger Setup";
+        SavedUser: Record "User Setup";
+        HadUser: Boolean;
+        EntryNo: Integer;
+        SavedLanguage: Integer;
+        Language: Integer;
+        Failure: JsonObject;
+        Reply: JsonObject;
+        Source: Text;
+    begin
+        Initialize(false);
+        SavePeriod(SavedGL, SavedUser, HadUser);
+        SetPeriod(0D, 0D, true);
+        EntryNo := SeedGLEntry(DocumentTok, ValueATok);
+        SavedLanguage := GlobalLanguage();
+        for Language := 1 to 2 do begin
+            if Language = 1 then
+                GlobalLanguage(1033)
+            else
+                GlobalLanguage(1039);
+            Source := 'General Ledger Setup';
+            if GlobalLanguage() = 1039 then
+                Source := 'Uppsetning fjárhags';
+            SetPeriod(20260116D, 20260131D, false);
+            Reply := PreviewPeriodEntry(EntryNo);
+            Failure := FirstFailure(Reply);
+            Assert.AreEqual('PostingDateClosed', Failure.GetText('rule'), 'Before first allowed day');
+            Assert.IsTrue(Failure.GetText('message').Contains(Format(20260115D)), 'Names posting date');
+            Assert.IsTrue(Failure.GetText('message').Contains(Format(20260116D)), 'Names start');
+            Assert.IsTrue(Failure.GetText('message').Contains(Format(20260131D)), 'Names end');
+            Assert.IsTrue(Failure.GetText('message').Contains(Source), 'Names setup source');
+            Assert.IsTrue(Failure.GetText('nextStep').Contains(Source), 'Recovery names source');
+            SetPeriod(20260101D, 20260114D, false);
+            Reply := PreviewPeriodEntry(EntryNo);
+            Assert.AreEqual('refused', Reply.GetArray('rows').GetObject(0).GetText('status'), 'After last allowed day');
+            Assert.AreEqual('PostingDateClosed', FirstFailure(Reply).GetText('rule'), 'After last allowed day rule');
+        end;
+        GlobalLanguage(SavedLanguage);
+        RestorePeriod(SavedGL, SavedUser, HadUser);
+    end;
+
+    /// <summary>#21 AC2: user bounds override company bounds, including a single user bound with an open other side.</summary>
+    [Test]
+    procedure Scenario_21_AC02_UserRangeOverridesCompany()
+    var
+        SavedGL: Record "General Ledger Setup";
+        SavedUser: Record "User Setup";
+        HadUser: Boolean;
+        EntryNo: Integer;
+        SavedLanguage: Integer;
+        Language: Integer;
+        Reply: JsonObject;
+        Source: Text;
+    begin
+        Initialize(false);
+        SavePeriod(SavedGL, SavedUser, HadUser);
+        EntryNo := SeedGLEntry(DocumentTok, ValueATok);
+        SavedLanguage := GlobalLanguage();
+        for Language := 1 to 2 do begin
+            if Language = 1 then
+                GlobalLanguage(1033)
+            else
+                GlobalLanguage(1039);
+            SetPeriod(20260201D, 20260228D, false);
+            SetPeriod(20260101D, 20261231D, true);
+            Reply := PreviewPeriodEntry(EntryNo);
+            Assert.AreEqual('ok', Reply.GetArray('rows').GetObject(0).GetText('status'), 'Wider user range');
+            SetPeriod(20260101D, 20261231D, false);
+            SetPeriod(20260116D, 20260131D, true);
+            Reply := PreviewPeriodEntry(EntryNo);
+            Assert.AreEqual('PostingDateClosed', FirstFailure(Reply).GetText('rule'), 'Narrower user range');
+            Source := 'User Setup';
+            if GlobalLanguage() = 1039 then
+                Source := 'Uppsetning notanda';
+            Assert.IsTrue(FirstFailure(Reply).GetText('message').Contains(Source), 'User source');
+            SetPeriod(20260201D, 20260228D, false);
+            SetPeriod(0D, 20260115D, true);
+            Reply := PreviewPeriodEntry(EntryNo);
+            Assert.AreEqual('ok', Reply.GetArray('rows').GetObject(0).GetText('status'), 'Open user start does not inherit company start');
+            SetPeriod(20260115D, 0D, true);
+            Reply := PreviewPeriodEntry(EntryNo);
+            Assert.AreEqual('ok', Reply.GetArray('rows').GetObject(0).GetText('status'), 'Open user end does not inherit company end');
+        end;
+        GlobalLanguage(SavedLanguage);
+        RestorePeriod(SavedGL, SavedUser, HadUser);
+    end;
+
+    /// <summary>#21 AC3: endpoints are inclusive, zero bounds and an empty row date remain open.</summary>
+    [Test]
+    procedure Scenario_21_AC03_OpenBoundsAndEndpointsAllowed()
+    var
+        SavedGL: Record "General Ledger Setup";
+        SavedUser: Record "User Setup";
+        GLEntry: Record "G/L Entry";
+        HadUser: Boolean;
+        EntryNo: Integer;
+        Reply: JsonObject;
+    begin
+        Initialize(false);
+        SavePeriod(SavedGL, SavedUser, HadUser);
+        SetPeriod(0D, 0D, true);
+        EntryNo := SeedGLEntry(DocumentTok, ValueATok);
+        SetPeriod(20260115D, 20260115D, false);
+        Reply := PreviewPeriodEntry(EntryNo);
+        Assert.AreEqual('ok', Reply.GetArray('rows').GetObject(0).GetText('status'), 'Both endpoints inclusive');
+        SetPeriod(0D, 20260115D, false);
+        Reply := PreviewPeriodEntry(EntryNo);
+        Assert.AreEqual('ok', Reply.GetArray('rows').GetObject(0).GetText('status'), 'Open first bound');
+        SetPeriod(20260115D, 0D, false);
+        Reply := PreviewPeriodEntry(EntryNo);
+        Assert.AreEqual('ok', Reply.GetArray('rows').GetObject(0).GetText('status'), 'Open last bound');
+        SetPeriod(0D, 0D, false);
+        Reply := PreviewPeriodEntry(EntryNo);
+        Assert.AreEqual('ok', Reply.GetArray('rows').GetObject(0).GetText('status'), 'Both bounds open');
+        SetPeriod(20260201D, 20260228D, false);
+        GLEntry.Get(EntryNo);
+        GLEntry."Posting Date" := 0D;
+        GLEntry.Modify(false);
+        Reply := PreviewPeriodEntry(EntryNo);
+        Assert.AreEqual('ok', Reply.GetArray('rows').GetObject(0).GetText('status'), 'Empty posting date is ignored');
+        RestorePeriod(SavedGL, SavedUser, HadUser);
+    end;
+
+    local procedure PreviewPeriodEntry(EntryNo: Integer): JsonObject
+    begin
+        exit(Invoke(StrSubstNo('{"selection":[{"target":"G/L Entry","entryNos":[%1]}],"changes":[{"code":"%2","action":"set","value":"%3"}]}', EntryNo, DimensionTok, ValueBTok)));
+    end;
+
     local procedure FirstFailure(Reply: JsonObject): JsonObject
     begin
         AssertSuccess(Reply);
         exit(Reply.GetArray('rows').GetObject(0).GetArray('failures').GetObject(0));
     end;
 
-    local procedure RowFor(Reply: JsonObject; TableName: Text; KeyField: Text; KeyValue: Text) Row: JsonObject
+    local procedure RowFor(Reply: JsonObject; TableName: Text; KeyField: Text; KeyValue: Text): JsonObject
     var
         Token: JsonToken;
         Item: JsonToken;
@@ -427,6 +563,46 @@ codeunit 98330 "Dim Corr Preview Tst ori"
     local procedure RowReason(Reply: JsonObject; TableName: Text; KeyField: Text; KeyValue: Text): Text
     begin
         exit(RowFor(Reply, TableName, KeyField, KeyValue).GetText('reason'));
+    end;
+
+    local procedure SavePeriod(var SavedGL: Record "General Ledger Setup"; var SavedUser: Record "User Setup"; var HadUser: Boolean)
+    begin
+        SavedGL.Get();
+        HadUser := SavedUser.Get(UserId());
+    end;
+
+    local procedure SetPeriod(FromDate: Date; ToDate: Date; UserRange: Boolean)
+    var
+        GLSetup: Record "General Ledger Setup";
+        UserSetup: Record "User Setup";
+    begin
+        if UserRange then begin
+            if not UserSetup.Get(UserId()) then begin
+                UserSetup.Init();
+                UserSetup."User ID" := CopyStr(UserId(), 1, MaxStrLen(UserSetup."User ID"));
+                UserSetup.Insert(false);
+            end;
+            UserSetup."Allow Posting From" := FromDate;
+            UserSetup."Allow Posting To" := ToDate;
+            UserSetup.Modify(false);
+        end else begin
+            GLSetup.Get();
+            GLSetup."Allow Posting From" := FromDate;
+            GLSetup."Allow Posting To" := ToDate;
+            GLSetup.Modify(false);
+        end;
+    end;
+
+    local procedure RestorePeriod(SavedGL: Record "General Ledger Setup"; SavedUser: Record "User Setup"; HadUser: Boolean)
+    var
+        UserSetup: Record "User Setup";
+    begin
+        SetPeriod(SavedGL."Allow Posting From", SavedGL."Allow Posting To", false);
+        if HadUser then
+            SetPeriod(SavedUser."Allow Posting From", SavedUser."Allow Posting To", true)
+        else
+            if UserSetup.Get(UserId()) then
+                UserSetup.Delete(false);
     end;
 
     local procedure Initialize(RequireReason: Boolean)
@@ -470,10 +646,10 @@ codeunit 98330 "Dim Corr Preview Tst ori"
 
     local procedure SetSetup(RequireReason: Boolean; BlockedList: Text)
     var
-        Reply: JsonObject;
         Dispatcher: Codeunit "Dispatcher ori";
         Request: BigText;
         Response: BigText;
+        Reply: JsonObject;
         ResponseType: Text[100];
         TextResponse: Text;
         RequireText: Text;

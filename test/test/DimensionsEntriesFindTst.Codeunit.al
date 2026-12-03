@@ -181,9 +181,9 @@ codeunit 98302 "Dim Entries Find Tst ori"
     [Test]
     procedure Scenario_AC04_InvalidRequestsAreRefused()
     var
+        GLEntry: Record "G/L Entry";
         Reply: JsonObject;
         EntriesBefore: Integer;
-        GLEntry: Record "G/L Entry";
     begin
         Initialize();
         EntriesBefore := GLEntry.Count();
@@ -261,11 +261,11 @@ codeunit 98302 "Dim Entries Find Tst ori"
 
     local procedure AssertTableFields(TargetName: Text; TableNo: Integer; Descriptor: JsonObject; IsLine: Boolean)
     var
+        Registry: Codeunit "Dim Target Registry ori";
         RecRef: RecordRef;
         Names: List of [Text];
         Index: Integer;
         FieldNames: List of [Text];
-        Registry: Codeunit "Dim Target Registry ori";
     begin
         RecRef.Open(TableNo);
         for Index := 1 to RecRef.FieldCount() do

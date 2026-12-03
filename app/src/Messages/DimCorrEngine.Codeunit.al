@@ -1,6 +1,8 @@
 namespace Origo.Bifrost.Dimensions;
 
 using Microsoft.Finance.Dimension;
+using Microsoft.Finance.GeneralLedger.Setup;
+using System.Security.User;
 using Microsoft.Finance.Dimension.Correction;
 using System.Security.Encryption;
 using Microsoft.Assembly.History;
@@ -32,7 +34,9 @@ using Microsoft.Sales.Reminder;
 codeunit 10076501 "Dim Corr. Engine ori"
 {
     Access = Internal;
-    Permissions = tabledata Dimension = r,
+    Permissions = tabledata "General Ledger Setup" = r,
+                  tabledata "User Setup" = r,
+                  tabledata Dimension = r,
                   tabledata "Dimension Value" = r,
                   tabledata "Default Dimension" = r,
                   tabledata "Dimension Set Entry" = ri,
@@ -120,6 +124,12 @@ codeunit 10076501 "Dim Corr. Engine ori"
         RuleValueBlockedTok: Label 'DimensionValueBlocked', Locked = true;
         RuleValueTypeTok: Label 'DimensionValueType', Locked = true;
         RuleCombinationTok: Label 'DimensionCombination', Locked = true;
+        RulePostingDateTok: Label 'PostingDateClosed', Locked = true;
+        PostingDateClosedLbl: Label 'Posting date %1 is outside the allowed posting period %2 - %3 (%4).', Comment = '%1 = posting date, %2 = first allowed date, %3 = last allowed date, %4 = setup source; is-IS=Bókunardagsetningin %1 er utan leyfilegs bókunartímabils %2 - %3 (%4).';
+        PostingPeriodNextLbl: Label 'Open the allowed posting period %1 - %2 in %3 (or change the user range in User Setup) before correcting or undoing, or correct only rows inside the period.', Comment = '%1 = first allowed date, %2 = last allowed date, %3 = setup source; is-IS=Opnaðu leyfilega bókunartímabilið %1 - %2 í %3 (eða breyttu tímabili notandans í Uppsetning notanda) áður en þú leiðréttir eða afturkallar, eða leiðréttu aðeins línur innan tímabilsins.';
+        GeneralLedgerSourceLbl: Label 'General Ledger Setup', Comment = 'is-IS=Uppsetning fjárhags';
+        UserSetupSourceLbl: Label 'User Setup', Comment = 'is-IS=Uppsetning notanda';
+        OpenBoundLbl: Label 'unbounded', Comment = 'is-IS=ótakmarkað';
         RuleValuePostingTok: Label 'ValuePosting', Locked = true;
         DimensionUnknownLbl: Label 'Dimension code %1 does not exist.', Comment = '%1 = dimension code; is-IS=Víddarkóðinn %1 er ekki til.';
         DimensionUnknownNextLbl: Label 'Use a code from the Dimensions list.', Comment = 'is-IS=Notaðu kóða úr víddalistanum.';
@@ -294,8 +304,8 @@ codeunit 10076501 "Dim Corr. Engine ori"
     local procedure ProcessKey(Descriptor: JsonObject; KeyText: Text)
     var
         RecRef: RecordRef;
-        Fields: Dictionary of [Text, Integer];
         FieldRef: FieldRef;
+        Fields: Dictionary of [Text, Integer];
         IntegerKey: Integer;
     begin
         RecRef.Open(Descriptor.GetInteger('tableNo'));
@@ -322,8 +332,8 @@ codeunit 10076501 "Dim Corr. Engine ori"
     local procedure ProcessDocumentHeaders(Descriptor: JsonObject; DocumentNo: Text)
     var
         RecRef: RecordRef;
-        Fields: Dictionary of [Text, Integer];
         FieldRef: FieldRef;
+        Fields: Dictionary of [Text, Integer];
     begin
         RecRef.Open(Descriptor.GetInteger('tableNo'));
         MapFields(RecRef, Fields);
@@ -345,8 +355,8 @@ codeunit 10076501 "Dim Corr. Engine ori"
     local procedure ProcessDocumentLedger(Descriptor: JsonObject; DocumentNo: Text)
     var
         RecRef: RecordRef;
-        Fields: Dictionary of [Text, Integer];
         FieldRef: FieldRef;
+        Fields: Dictionary of [Text, Integer];
         SetId: Integer;
     begin
         RecRef.Open(Descriptor.GetInteger('tableNo'));
@@ -478,7 +488,7 @@ codeunit 10076501 "Dim Corr. Engine ori"
         exit(ChangeCodes);
     end;
 
-    local procedure EvaluateRow(var Row: JsonObject; var RecRef: RecordRef; Fields: Dictionary of [Text, Integer]; Descriptor: JsonObject; IsLine: Boolean; OldSetId: Integer; TableName: Text; KeyValues: JsonObject) Status: Text
+    local procedure EvaluateRow(var Row: JsonObject; var RecRef: RecordRef; Fields: Dictionary of [Text, Integer]; Descriptor: JsonObject; IsLine: Boolean; OldSetId: Integer; TableName: Text; KeyValues: JsonObject): Text
     var
         TempNew: Record "Dimension Set Entry" temporary;
         Failures: JsonArray;
@@ -582,7 +592,15 @@ codeunit 10076501 "Dim Corr. Engine ori"
         SourceNo: Text;
         Index: Integer;
         DimensionCode: Code[20];
+        PeriodMessage: Text;
+        PeriodNextStep: Text;
     begin
+        if not CheckPostingPeriod(RecRef, Descriptor.GetText('postingDateField'), PeriodMessage, PeriodNextStep) then begin
+            Failure.Add('rule', RulePostingDateTok);
+            Failure.Add('message', PeriodMessage);
+            Failure.Add('nextStep', PeriodNextStep);
+            Failures.Add(WithRow(Failure, TableName, KeyValues));
+        end;
         if not DimensionManagement.CheckDimIDComb(NewSetId) then begin
             Clear(Failure);
             Failure.Add('rule', RuleCombinationTok);
@@ -608,6 +626,57 @@ codeunit 10076501 "Dim Corr. Engine ori"
             if DefaultDimension.Get(DefaultTableNo, CopyStr(SourceNo, 1, MaxStrLen(DefaultDimension."No.")), DimensionCode) then
                 CheckValuePosting(DefaultDimension, TempNew, SourceNo, TableName, KeyValues, Failures);
         end;
+    end;
+
+    /// <summary>Checks a registry posting date against the current user's range, or the company range when no user bounds are set.</summary>
+    /// <param name="RecRef">The posted row being corrected or restored.</param>
+    /// <param name="PostingDateField">The date field named by the target registry.</param>
+    /// <param name="Message">Localized refusal naming the date, range and setup source.</param>
+    /// <param name="NextStep">Localized instructions to open the period before retrying.</param>
+    /// <returns>True for an absent or empty date, or a date inside the inclusive allowed range.</returns>
+    internal procedure CheckPostingPeriod(var RecRef: RecordRef; PostingDateField: Text; var Message: Text; var NextStep: Text): Boolean
+    var
+        GeneralLedgerSetup: Record "General Ledger Setup";
+        UserSetup: Record "User Setup";
+        PostingDate: Date;
+        AllowFrom: Date;
+        AllowTo: Date;
+        Index: Integer;
+        Source: Text;
+        FromText: Text;
+        ToText: Text;
+    begin
+        Clear(Message);
+        Clear(NextStep);
+        for Index := 1 to RecRef.FieldCount() do
+            if RecRef.FieldIndex(Index).Name() = PostingDateField then
+                PostingDate := RecRef.FieldIndex(Index).Value();
+        if PostingDate = 0D then
+            exit(true);
+        Source := GeneralLedgerSourceLbl;
+        UserSetup.SetLoadFields("Allow Posting From", "Allow Posting To");
+        if UserSetup.Get(UserId()) and ((UserSetup."Allow Posting From" <> 0D) or (UserSetup."Allow Posting To" <> 0D)) then begin
+            AllowFrom := UserSetup."Allow Posting From";
+            AllowTo := UserSetup."Allow Posting To";
+            Source := UserSetupSourceLbl;
+        end else begin
+            GeneralLedgerSetup.SetLoadFields("Allow Posting From", "Allow Posting To");
+            if GeneralLedgerSetup.Get() then begin
+                AllowFrom := GeneralLedgerSetup."Allow Posting From";
+                AllowTo := GeneralLedgerSetup."Allow Posting To";
+            end;
+        end;
+        if ((AllowFrom = 0D) or (PostingDate >= AllowFrom)) and ((AllowTo = 0D) or (PostingDate <= AllowTo)) then
+            exit(true);
+        FromText := OpenBoundLbl;
+        ToText := OpenBoundLbl;
+        if AllowFrom <> 0D then
+            FromText := Format(AllowFrom);
+        if AllowTo <> 0D then
+            ToText := Format(AllowTo);
+        Message := StrSubstNo(PostingDateClosedLbl, Format(PostingDate), FromText, ToText, Source);
+        NextStep := StrSubstNo(PostingPeriodNextLbl, FromText, ToText, Source);
+        exit(false);
     end;
 
     local procedure CheckValuePosting(DefaultDimension: Record "Default Dimension"; var TempNew: Record "Dimension Set Entry" temporary; SourceNo: Text; TableName: Text; KeyValues: JsonObject; var Failures: JsonArray)
@@ -729,8 +798,8 @@ codeunit 10076501 "Dim Corr. Engine ori"
 
     local procedure KeyObject(var RecRef: RecordRef) KeyValues: JsonObject
     var
-        KeyRef: KeyRef;
         FieldRef: FieldRef;
+        KeyRef: KeyRef;
         Index: Integer;
         IntegerValue: Integer;
     begin
