@@ -15,6 +15,7 @@ codeunit 10076521 "Dim Correction Get Impl ori" implements "Msg Interface ori", 
                   tabledata "Dimension Set Entry" = r;
 
     var
+        Registry: Codeunit "Dim Target Registry ori";
         DescriptionLbl: Label 'Lists dimension corrections from the correction log, or returns one correction with its row counts per table and, on request, its lines with the old and new dimensions.', MaxLength = 250, Comment = 'is-IS=Listar víddaleiðréttingar úr leiðréttingarskránni, eða skilar einni leiðréttingu með fjölda lína eftir töflum og, sé þess óskað, línunum með gömlu og nýju víddunum.';
         KeywordsLbl: Label 'dimension correction log, correction status, background correction, running correction, correction lines, old and new dimensions, who changed dimensions', Comment = 'is-IS=leiðréttingarskrá víddaleiðréttinga, staða leiðréttingar, bakgrunnsleiðrétting, leiðrétting í keyrslu, línur leiðréttingar, gamlar og nýjar víddir, hver breytti víddum';
         NotesLbl: Label 'Submit to POST /queues. Read-only: nothing is written. Without correctionNo the list is newest first and honours status (Running, Completed, Failed or Undone), userId, from and to (YYYY-MM-DD, on the day the correction was created) and maxRows (1 to 1000, default 100); truncated is true when more matching corrections exist. With correctionNo the response has the header, the row counts per table and, with includeLines, up to maxRows lines (default 100, 1 to 1000) with oldDimensions and newDimensions as {code,value} lists; linesTruncated is true when the correction has more lines. Use it to follow a background run: Running changes to Completed or Failed, and a Failed correction carries the error while its completed batches stay logged.', Comment = 'is-IS=Sendist á POST /queues. Aðeins lestur: engu er skrifað. Án correctionNo er listinn nýjasta fyrst og tekur mið af status (Running, Completed, Failed eða Undone), userId, from og to (ÁÁÁÁ-MM-DD, á deginum sem leiðréttingin var stofnuð) og maxRows (1 til 1000, sjálfgefið 100); truncated er true þegar fleiri leiðréttingar passa. Með correctionNo inniheldur svarið haus, fjölda lína eftir töflum og, með includeLines, allt að maxRows línur (sjálfgefið 100, 1 til 1000) með oldDimensions og newDimensions sem {code,value} lista; linesTruncated er true þegar leiðréttingin hefur fleiri línur. Notaðu það til að fylgjast með bakgrunnskeyrslu: Running verður Completed eða Failed, og Failed leiðrétting ber villuna en lotur sem er lokið haldast skráðar.';
@@ -204,7 +205,7 @@ codeunit 10076521 "Dim Correction Get Impl ori" implements "Msg Interface ori", 
         foreach TableNo in TableNos do begin
             Clear(Total);
             Total.Add('tableNo', TableNo);
-            Total.Add('table', TableName(TableNo));
+            Total.Add('table', Registry.NameOf(TableNo));
             Total.Add('rows', Tables.Get(TableNo));
             TableList.Add(Total);
         end;
@@ -234,7 +235,7 @@ codeunit 10076521 "Dim Correction Get Impl ori" implements "Msg Interface ori", 
     begin
         Result.Add('lineNo', Line."Line No.");
         Result.Add('tableNo', Line."Table No.");
-        Result.Add('table', TableName(Line."Table No."));
+        Result.Add('table', Registry.NameOf(Line."Table No."));
         Result.Add('key', Line."Key Text");
         Result.Add('recordSystemId', Format(Line."Record SystemId", 0, 4));
         Result.Add('oldDimensionSetId', Line."Old Dimension Set ID");
@@ -258,22 +259,6 @@ codeunit 10076521 "Dim Correction Get Impl ori" implements "Msg Interface ori", 
             until SetEntry.Next() = 0;
     end;
 
-    local procedure TableName(TableNo: Integer) Name: Text
-    var
-        RecRef: RecordRef;
-    begin
-        Name := Format(TableNo);
-        if TryOpen(RecRef, TableNo) then begin
-            Name := RecRef.Name();
-            RecRef.Close();
-        end;
-    end;
-
-    [TryFunction]
-    local procedure TryOpen(var RecRef: RecordRef; TableNo: Integer)
-    begin
-        RecRef.Open(TableNo);
-    end;
 
     local procedure StatusName(Status: Enum "Dim. Correction Status ori"): Text
     begin
@@ -432,7 +417,7 @@ codeunit 10076521 "Dim Correction Get Impl ori" implements "Msg Interface ori", 
         Field.Add('children', HeaderChildren);
         Fields.Add(Field);
         TableChildren.Add(Contracts.ResponseField('tableNo', 'integer', 'The table number.'));
-        TableChildren.Add(Contracts.ResponseField('table', 'string', 'The table name.'));
+        TableChildren.Add(Contracts.ResponseField('table', 'string', 'Registry name, as used in target; document lines carry the name plus Line.'));
         TableChildren.Add(Contracts.ResponseField('rows', 'integer', 'Rows of the correction in the table, as logged so far.'));
         Clear(Field);
         Field := Contracts.ResponseField('tables', 'array', 'Detail: the logged rows per table.');
@@ -441,7 +426,7 @@ codeunit 10076521 "Dim Correction Get Impl ori" implements "Msg Interface ori", 
         Fields.Add(Contracts.ResponseField('lineCount', 'integer', 'Detail with includeLines: the number of lines returned.'));
         Fields.Add(Contracts.ResponseField('linesTruncated', 'boolean', 'Detail with includeLines: true when the correction has more lines than maxRows.'));
         LineChildren.Add(Contracts.ResponseField('lineNo', 'integer', 'The log line number.'));
-        LineChildren.Add(Contracts.ResponseField('table', 'string', 'The table name.'));
+        LineChildren.Add(Contracts.ResponseField('table', 'string', 'Registry name, as used in target; document lines carry the name plus Line.'));
         LineChildren.Add(Contracts.ResponseField('key', 'string', 'The row key as JSON text.'));
         LineChildren.Add(Contracts.ResponseField('recordSystemId', 'string', 'The SystemId of the corrected row.'));
         LineChildren.Add(Contracts.ResponseField('oldDimensions', 'array', 'The dimensions before the correction, as {code,value}.'));
