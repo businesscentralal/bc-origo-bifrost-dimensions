@@ -4,6 +4,9 @@ All notable changes to Bifrost Dimensions are documented here.
 
 ## [Unreleased]
 
+### Changed
+- Release preparation for 28.0.0: Foundation minimum raised from 28.0.16.0 to 28.0.19.0 (app and test app), same floor as the other feature apps; Runtime Package workflow synced with core (one package per BC major, bc28 and bc29).
+
 ### Fixed
 - `BIFROST DIM ori` (10076486) no longer grants base-application tabledata (#13, AppSource AS0112): the posted ledgers, posted documents and dimension sets are read through scoped `r` Permissions on codeunits 10076494 `Dimensions Find Impl ori` and 10076501 `Dim Corr. Engine ori`, so the Foundation roles extended by 10076489/10076490 carry only this app's objects. A user needs their own base-application read role (for example D365 READ) to read posted data. Tests in 98302 and 98330 run Find and Preview with only `BIFROST DIMRead ori` + D365 READ.
 - Clarified Run help: synchronous failures roll back the correction; failed background runs retain completed batches and their log lines.
