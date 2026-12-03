@@ -220,11 +220,15 @@ codeunit 98380 "Dim Corr Undo Tst ori"
         Reply: JsonObject;
         EntryNo: Integer;
         CorrectionNo: Integer;
+        CorrectedSetId: Integer;
     begin
         // [GIVEN] An entry with an empty dimension set, corrected to XDIMV = XVA, then XDIMV is put on the Bifrost blocked list
         Initialize();
         EntryNo := SeedGLEntryWithoutDimensions(DocumentTok);
         CorrectionNo := RunEntryCorrection(EntryNo, ValueATok);
+        GLEntry.Get(EntryNo);
+        CorrectedSetId := GLEntry."Dimension Set ID";
+        AssertSetIsOnly(CorrectedSetId, ValueATok);
         SetSetup(StrSubstNo('["%1"]', DimensionTok));
         // [WHEN] Undoing
         Reply := Invoke(StrSubstNo('{"correctionNo":%1,"reason":"r"}', CorrectionNo));
@@ -237,7 +241,7 @@ codeunit 98380 "Dim Corr Undo Tst ori"
         Assert.IsTrue(StrPos(Reply.GetText('nextStep'), 'Dimensions.Setup.Set') > 0, 'Next step names Setup.Set: ' + Format(Reply));
         AssertNoDeadEnd(Reply);
         GLEntry.Get(EntryNo);
-        Assert.AreEqual(DimensionSetFor(ValueATok), GLEntry."Dimension Set ID", 'Not changed');
+        Assert.AreEqual(CorrectedSetId, GLEntry."Dimension Set ID", 'Not changed');
         // [WHEN] Following nextStep: remove the dimension from the list and undo again
         SetSetup('[]');
         Reply := Invoke(StrSubstNo('{"correctionNo":%1,"reason":"r"}', CorrectionNo));
@@ -546,6 +550,17 @@ codeunit 98380 "Dim Corr Undo Tst ori"
         TempSetEntry."Dimension Value ID" := DimensionValue."Dimension Value ID";
         TempSetEntry.Insert();
         exit(DimensionManagement.GetDimensionSetID(TempSetEntry));
+    end;
+
+    local procedure AssertSetIsOnly(SetId: Integer; ValueCode: Text)
+    var
+        DimensionSetEntry: Record "Dimension Set Entry";
+    begin
+        DimensionSetEntry.SetRange("Dimension Set ID", SetId);
+        Assert.AreEqual(1, DimensionSetEntry.Count(), StrSubstNo('Dimension set %1 holds only %2', SetId, DimensionTok));
+        DimensionSetEntry.FindFirst();
+        Assert.AreEqual(DimensionTok, Format(DimensionSetEntry."Dimension Code"), StrSubstNo('Dimension set %1 code', SetId));
+        Assert.AreEqual(ValueCode, Format(DimensionSetEntry."Dimension Value Code"), StrSubstNo('Dimension set %1 value', SetId));
     end;
 
     local procedure SeedGLEntry(DocumentNo: Text; ValueCode: Text): Integer
