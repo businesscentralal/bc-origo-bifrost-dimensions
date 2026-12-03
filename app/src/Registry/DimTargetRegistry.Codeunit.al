@@ -182,6 +182,41 @@ codeunit 10076493 "Dim Target Registry ori" implements "Dim. Correction Target o
         exit(TableExists(Token.AsValue().AsInteger()));
     end;
 
+    /// <summary>Returns the registry name of a supported table, as used in target. A document line table carries its document's name plus Line.</summary>
+    /// <param name="TableNo">The table number, for example from the correction log.</param>
+    /// <returns>The registry name; the table number as text when no registry value describes the table.</returns>
+    procedure NameOf(TableNo: Integer): Text
+    var
+        Target: Enum "Dim. Correction Target ori";
+        Implementation: Interface "Dim. Correction Target ori";
+        Descriptor: JsonObject;
+        Token: JsonToken;
+        Ordinal: Integer;
+    begin
+        foreach Ordinal in Enum::"Dim. Correction Target ori".Ordinals() do begin
+            Target := Enum::"Dim. Correction Target ori".FromInteger(Ordinal);
+            Implementation := Target;
+            Descriptor := Implementation.Describe(Target);
+            if Descriptor.Get('tableNo', Token) then
+                if Token.AsValue().AsInteger() = TableNo then
+                    exit(Descriptor.GetText('name'));
+            if Descriptor.Get('lineTableNo', Token) then
+                if Token.AsValue().AsInteger() = TableNo then
+                    exit(LineName(Descriptor.GetText('name')));
+        end;
+        exit(Format(TableNo));
+    end;
+
+    /// <summary>Returns the name used for the line table of a document registry value: the registry name plus Line.</summary>
+    /// <param name="Name">The registry name of the document, for example Sales Invoice.</param>
+    /// <returns>The line table name, for example Sales Invoice Line.</returns>
+    procedure LineName(Name: Text): Text
+    var
+        LineSuffixTok: Label ' Line', Locked = true;
+    begin
+        exit(Name + LineSuffixTok);
+    end;
+
     /// <summary>Lists the global and shortcut dimension code fields (Global 1-2, Shortcut 1-8) that exist on a table.</summary>
     /// <param name="TableNo">The table to inspect.</param>
     /// <param name="FieldNames">Receives the names of the dimension code fields found on the table.</param>
