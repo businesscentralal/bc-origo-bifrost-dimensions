@@ -20,6 +20,7 @@ codeunit 10076521 "Dim Correction Get Impl ori" implements "Msg Interface ori", 
         NotesLbl: Label 'Submit to POST /queues. Read-only: nothing is written. Without correctionNo the list is newest first and honours status (Running, Completed, Failed or Undone), userId, from and to (YYYY-MM-DD, on the day the correction was created) and maxRows (1 to 1000, default 100); truncated is true when more matching corrections exist. With correctionNo the response has the header, the row counts per table and, with includeLines, up to maxRows lines (default 100, 1 to 1000) with oldDimensions and newDimensions as {code,value} lists; linesTruncated is true when the correction has more lines. Use it to follow a background run: Running changes to Completed or Failed, and a Failed correction carries the error while its completed batches stay logged.', Comment = 'is-IS=Sendist á POST /queues. Aðeins lestur: engu er skrifað. Án correctionNo er listinn nýjasta fyrst og tekur mið af status (Running, Completed, Failed eða Undone), userId, from og to (ÁÁÁÁ-MM-DD, á deginum sem leiðréttingin var stofnuð) og maxRows (1 til 1000, sjálfgefið 100); truncated er true þegar fleiri leiðréttingar passa. Með correctionNo inniheldur svarið haus, fjölda lína eftir töflum og, með includeLines, allt að maxRows línur (sjálfgefið 100, 1 til 1000) með oldDimensions og newDimensions sem {code,value} lista; linesTruncated er true þegar leiðréttingin hefur fleiri línur. Notaðu það til að fylgjast með bakgrunnskeyrslu: Running verður Completed eða Failed, og Failed leiðrétting ber villuna en lotur sem er lokið haldast skráðar.';
         FormatLbl: Label 'The parameter %1 has the wrong type or value.', Comment = '%1 = parameter; is-IS=Færibreytan %1 er af röngu tagi eða með röngu gildi.';
         FormatNextLbl: Label 'Send correctionNo and maxRows as whole numbers, status and userId as text, from and to as YYYY-MM-DD and includeLines as true or false.', Comment = 'is-IS=Sendu correctionNo og maxRows sem heiltölur, status og userId sem texta, from og to sem ÁÁÁÁ-MM-DD og includeLines sem true eða false.';
+        MaxRowsExpectedLbl: Label 'a whole number from 1 to 1000', Comment = 'is-IS=heiltala frá 1 til 1000';
         MaxRowsLbl: Label 'maxRows must be a whole number from 1 to 1000.', Comment = 'is-IS=maxRows verður að vera heiltala frá 1 til 1000.';
         MaxRowsNextLbl: Label 'Send maxRows between 1 and 1000, or omit it for 100.', Comment = 'is-IS=Sendu maxRows á bilinu 1 til 1000, eða slepptu því fyrir 100.';
         StatusLbl: Label 'Unknown status "%1". The valid statuses are Running, Completed, Failed and Undone.', Comment = '%1 = status; is-IS=Óþekkt staða "%1". Gildar stöður eru Running, Completed, Failed og Undone.';
@@ -97,43 +98,45 @@ codeunit 10076521 "Dim Correction Get Impl ori" implements "Msg Interface ori", 
         ToDate: Date;
         StatusText: Text;
         UserText: Text;
+        HasCorrectionNo: Boolean;
+        DatesAreValid: Boolean;
+        Check: Codeunit "Dim Request Check ori";
+        DateReader: Codeunit "Request Value Reader ori";
     begin
         Request := Argument.GetRequestJson();
         MaxRows := 100;
         if Request.Get('maxRows', Token) then
             if not ReadInteger(Token, MaxRows) or (MaxRows < 1) or (MaxRows > 1000) then begin
-                Argument.RespondWithError(Enum::"Bifrost Error Code ori"::InvalidParameter, MaxRowsLbl, 'maxRows', '', '', MaxRowsNextLbl);
-                exit;
+                MaxRows := 100;
+                Argument.AddError(Enum::"Bifrost Error Code ori"::InvalidParameter, MaxRowsLbl, 'maxRows', Check.Received(Token), MaxRowsExpectedLbl, MaxRowsNextLbl);
             end;
         if Request.Get('includeLines', Token) then
-            if not ReadBoolean(Token, IncludeLines) then begin
-                FormatError(Argument, 'includeLines');
-                exit;
-            end;
-        if Request.Get('correctionNo', Token) then begin
-            if not ReadInteger(Token, CorrectionNo) then begin
-                FormatError(Argument, 'correctionNo');
-                exit;
-            end;
+            if not ReadBoolean(Token, IncludeLines) then
+                FormatError(Argument, 'includeLines', Check.Received(Token));
+        HasCorrectionNo := Request.Get('correctionNo', Token);
+        if HasCorrectionNo then begin
+            if not ReadInteger(Token, CorrectionNo) then
+                FormatError(Argument, 'correctionNo', Check.Received(Token));
+        end else begin
+            ReadText(Argument, Request, 'status', StatusText);
+            ReadText(Argument, Request, 'userId', UserText);
+            DatesAreValid := DateReader.TryReadDate(Argument, Request, 'from', false, FromDate);
+            DatesAreValid := DateReader.TryReadDate(Argument, Request, 'to', false, ToDate) and DatesAreValid;
+            if DatesAreValid and (FromDate <> 0D) and (ToDate <> 0D) and (FromDate > ToDate) then
+                Argument.AddError(Enum::"Bifrost Error Code ori"::InvalidParameter, RangeLbl, 'from', Format(FromDate, 0, 9), '', RangeNextLbl);
+            if StatusText <> '' then
+                if not FilterStatus(Correction, StatusText) then
+                    Argument.AddError(Enum::"Bifrost Error Code ori"::InvalidParameter, StrSubstNo(StatusLbl, CopyStr(StatusText, 1, 50)), 'status', CopyStr(StatusText, 1, 250), '', StatusNextLbl);
+        end;
+        if not Check.Finish(Argument) then
+            exit;
+        if HasCorrectionNo then begin
             if not Correction.Get(CorrectionNo) then begin
                 Argument.RespondWithError(Enum::"Bifrost Error Code ori"::RecordNotFound, StrSubstNo(NotFoundLbl, CorrectionNo), 'correctionNo', Format(CorrectionNo), '', NotFoundNextLbl);
                 exit;
             end;
             Response := BuildDetail(Correction, IncludeLines);
         end else begin
-            if not ReadText(Argument, Request, 'status', StatusText) or not ReadText(Argument, Request, 'userId', UserText) then
-                exit;
-            if not ReadDate(Argument, Request, 'from', FromDate) or not ReadDate(Argument, Request, 'to', ToDate) then
-                exit;
-            if (FromDate <> 0D) and (ToDate <> 0D) and (FromDate > ToDate) then begin
-                Argument.RespondWithError(Enum::"Bifrost Error Code ori"::InvalidParameter, RangeLbl, 'from', '', '', RangeNextLbl);
-                exit;
-            end;
-            if StatusText <> '' then
-                if not FilterStatus(Correction, StatusText) then begin
-                    Argument.RespondWithError(Enum::"Bifrost Error Code ori"::InvalidParameter, StrSubstNo(StatusLbl, CopyStr(StatusText, 1, 50)), 'status', '', '', StatusNextLbl);
-                    exit;
-                end;
             if UserText <> '' then
                 Correction.SetRange("User ID", CopyStr(UserText, 1, MaxStrLen(Correction."User ID")));
             if (FromDate <> 0D) and (ToDate <> 0D) then
@@ -318,6 +321,8 @@ codeunit 10076521 "Dim Correction Get Impl ori" implements "Msg Interface ori", 
 
     local procedure ReadText(var Argument: Record "Message Argument ori"; Request: JsonObject; Name: Text; var Value: Text): Boolean
     var
+        Check: Codeunit "Dim Request Check ori";
+        Received: Text;
         Token: JsonToken;
         Serialized: Text;
         Wrapper: JsonArray;
@@ -325,6 +330,7 @@ codeunit 10076521 "Dim Correction Get Impl ori" implements "Msg Interface ori", 
         Value := '';
         if not Request.Get(Name, Token) then
             exit(true);
+        Received := Check.Received(Token);
         if Token.IsValue() then begin
             Token.WriteTo(Serialized);
             if CopyStr(Serialized, 1, 1) = '"' then begin
@@ -334,26 +340,13 @@ codeunit 10076521 "Dim Correction Get Impl ori" implements "Msg Interface ori", 
                 exit(true);
             end;
         end;
-        FormatError(Argument, Name);
+        FormatError(Argument, Name, Received);
         exit(false);
     end;
 
-    local procedure ReadDate(var Argument: Record "Message Argument ori"; Request: JsonObject; Name: Text; var Value: Date): Boolean
-    var
-        Text: Text;
+    local procedure FormatError(var Argument: Record "Message Argument ori"; Name: Text; Received: Text)
     begin
-        Value := 0D;
-        if not ReadText(Argument, Request, Name, Text) then
-            exit(false);
-        if (Text = '') or Evaluate(Value, Text, 9) then
-            exit(true);
-        FormatError(Argument, Name);
-        exit(false);
-    end;
-
-    local procedure FormatError(var Argument: Record "Message Argument ori"; Name: Text)
-    begin
-        Argument.RespondWithError(Enum::"Bifrost Error Code ori"::InvalidParameterFormat, StrSubstNo(FormatLbl, Name), Name, '', '', FormatNextLbl);
+        Argument.AddError(Enum::"Bifrost Error Code ori"::InvalidParameterFormat, StrSubstNo(FormatLbl, Name), Name, Received, '', FormatNextLbl);
     end;
 
     /// <summary>Returns the envelope contract chapter.</summary>
@@ -463,6 +456,7 @@ codeunit 10076521 "Dim Correction Get Impl ori" implements "Msg Interface ori", 
         Errors.Add(Contracts.ErrorEntry(Enum::"Bifrost Error Code ori"::InvalidParameterFormat, 'A parameter has the wrong type, or a date is not YYYY-MM-DD.', 'Send the types described in the parameters chapter.'));
         Errors.Add(Contracts.ErrorEntry(Enum::"Bifrost Error Code ori"::InvalidParameter, 'maxRows outside 1-1000, an unknown status, or from after to.', 'Follow the parameters chapter.'));
         Errors.Add(Contracts.ErrorEntry(Enum::"Bifrost Error Code ori"::RecordNotFound, 'correctionNo does not exist.', 'List the corrections without correctionNo.'));
+        Errors.Add(Contracts.ErrorEntry(Enum::"Bifrost Error Code ori"::MultipleErrors, 'Two or more request values are wrong. Every problem is listed in errors[] with its parameter path (for example changes[1].action), the value received and what was expected.', 'Fix every listed parameter and send the request again.'));
         exit(true);
     end;
 

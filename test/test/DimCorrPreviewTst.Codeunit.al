@@ -305,7 +305,7 @@ codeunit 98330 "Dim Corr Preview Tst ori"
         Initialize(false);
         AssertRefusal(Invoke('{"changes":[{"code":"XDIMT","action":"remove"}]}'), 'MissingParameter');
         AssertRefusal(Invoke('{"selection":[{"documentNo":"X"}]}'), 'MissingParameter');
-        AssertRefusal(Invoke('{"selection":"x","changes":[]}'), 'InvalidParameterFormat');
+        AssertRefusal(Invoke('{"selection":"x","changes":[{"code":"XDIMT","action":"remove"}]}'), 'InvalidParameterFormat');
         AssertRefusal(Invoke('{"selection":[{"target":"Nope","entryNos":[1]}],"changes":[{"code":"XDIMT","action":"remove"}]}'), 'InvalidParameter');
         AssertRefusal(Invoke('{"selection":[{"target":"G/L Entry"}],"changes":[{"code":"XDIMT","action":"remove"}]}'), 'InvalidParameter');
         AssertRefusal(Invoke('{"selection":[{"documentNo":"X"}],"changes":[{"code":"XDIMT","action":"explode"}]}'), 'InvalidParameter');
@@ -427,6 +427,41 @@ codeunit 98330 "Dim Corr Preview Tst ori"
     local procedure RowReason(Reply: JsonObject; TableName: Text; KeyField: Text; KeyValue: Text): Text
     begin
         exit(RowFor(Reply, TableName, KeyField, KeyValue).GetText('reason'));
+    end;
+
+    /// <summary>#18: every problem of selection, changes and maxRows is answered at once.</summary>
+    [Test]
+    procedure Scenario_Issue18_MultipleErrorsAreCollected()
+    var
+        Reply: JsonObject;
+    begin
+        Initialize(false);
+        Reply := Invoke('{"selection":[],"changes":[{"code":"XDIMT","action":"replace","value":"A"}]}');
+        AssertCollected(Reply, 2);
+        AssertCollectedError(Reply, 0, 'InvalidParameter', 'selection', '[]');
+        AssertCollectedError(Reply, 1, 'InvalidParameter', 'changes[1].action', 'replace');
+        Reply := Invoke('{"selection":"SR00090","changes":[{"code":"XDIMT","action":"remove"}],"maxRows":0}');
+        AssertCollected(Reply, 2);
+        AssertCollectedError(Reply, 0, 'InvalidParameterFormat', 'selection', 'SR00090');
+        AssertCollectedError(Reply, 1, 'InvalidParameter', 'maxRows', '0');
+        Reply := Invoke('{"selection":[{"documentNo":"X"}],"changes":[{"code":"XDIMT","action":"replace","value":"A"},{"action":"set","value":"B"}]}');
+        AssertCollected(Reply, 2);
+        AssertCollectedError(Reply, 0, 'InvalidParameter', 'changes[1].action', 'replace');
+        AssertCollectedError(Reply, 1, 'InvalidParameter', 'changes[2].code', '');
+    end;
+
+    /// <summary>#18: an unknown selection target names the closest registry name, with an indexed path.</summary>
+    [Test]
+    procedure Scenario_Issue18_UnknownTargetSuggestsClosestName()
+    var
+        Reply: JsonObject;
+    begin
+        Initialize(false);
+        Reply := Invoke('{"selection":[{"documentNo":"X"},{"target":"Sales Invoices","entryNos":[1]}],"changes":[{"code":"XDIMT","action":"remove"}]}');
+        AssertRefusal(Reply, 'InvalidParameter');
+        Assert.AreEqual('selection[2].target', Reply.GetText('parameter'), 'Indexed path: ' + Format(Reply));
+        Assert.AreEqual('Sales Invoices', Reply.GetText('received'), 'Received: ' + Format(Reply));
+        Assert.IsTrue(StrPos(Reply.GetText('error'), 'Did you mean "Sales Invoice"?') > 0, 'Suggestion: ' + Format(Reply));
     end;
 
     local procedure Initialize(RequireReason: Boolean)
@@ -624,5 +659,22 @@ codeunit 98330 "Dim Corr Preview Tst ori"
         Assert.AreEqual('Error', Reply.GetText('status'), 'Refusal: ' + Format(Reply));
         Assert.AreEqual(ExpectedCode, Reply.GetText('code'), 'Typed code: ' + Format(Reply));
         Assert.IsTrue(Reply.GetText('nextStep') <> '', 'Actionable next step');
+    end;
+
+    local procedure AssertCollected(Reply: JsonObject; ExpectedCount: Integer)
+    begin
+        Assert.AreEqual('Error', Reply.GetText('status'), 'Refusal: ' + Format(Reply));
+        Assert.AreEqual('MultipleErrors', Reply.GetText('code'), 'Top-level code: ' + Format(Reply));
+        Assert.AreEqual(ExpectedCount, Reply.GetArray('errors').Count(), 'Every problem is reported: ' + Format(Reply));
+    end;
+
+    local procedure AssertCollectedError(Reply: JsonObject; Index: Integer; ExpectedCode: Text; ExpectedParameter: Text; ExpectedReceived: Text)
+    var
+        Entry: JsonObject;
+    begin
+        Entry := Reply.GetArray('errors').GetObject(Index);
+        Assert.AreEqual(ExpectedCode, Entry.GetText('code'), 'Code of error ' + Format(Index) + ': ' + Format(Reply));
+        Assert.AreEqual(ExpectedParameter, Entry.GetText('parameter'), 'Parameter of error ' + Format(Index) + ': ' + Format(Reply));
+        Assert.AreEqual(ExpectedReceived, Entry.GetText('received'), 'Received of error ' + Format(Index) + ': ' + Format(Reply));
     end;
 }

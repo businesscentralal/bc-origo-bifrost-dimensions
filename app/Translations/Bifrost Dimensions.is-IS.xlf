@@ -291,12 +291,6 @@
           <note from="Developer" annotates="general" priority="2">is-IS=Sendu selection sem fylki af {target, entryNos} og/eða {documentNo, target}.</note>
           <note from="Xliff Generator" annotates="general" priority="3">Codeunit Dim Corr Preview Impl ori - NamedType SelectionNextLbl</note>
         </trans-unit>
-        <trans-unit id="Codeunit 234602278 - NamedType 3432237093" size-unit="char" translate="yes" xml:space="preserve">
-          <source>The target is not a supported table. Valid targets: %1.</source>
-          <target>Markmiðið er ekki studd tafla. Gild markmið: %1.</target>
-          <note from="Developer" annotates="general" priority="2">%1 = comma separated registry names; is-IS=Markmiðið er ekki studd tafla. Gild markmið: %1.</note>
-          <note from="Xliff Generator" annotates="general" priority="3">Codeunit Dim Corr Preview Impl ori - NamedType TargetUnknownLbl</note>
-        </trans-unit>
         <trans-unit id="Codeunit 234602278 - NamedType 561129367" size-unit="char" translate="yes" xml:space="preserve">
           <source>The selection has more than %1 rows.</source>
           <target>Valið inniheldur fleiri en %1 línur.</target>
@@ -945,12 +939,6 @@
           <note from="Developer" annotates="general" priority="2">is-IS=Sendu eitt af gildu heitunum nákvæmlega eins og þau eru skráð.</note>
           <note from="Xliff Generator" annotates="general" priority="3">Codeunit Dimensions Find Impl ori - NamedType TargetNextStepLbl</note>
         </trans-unit>
-        <trans-unit id="Codeunit 1706741566 - NamedType 3432237093" size-unit="char" translate="yes" xml:space="preserve">
-          <source>The target is not a supported table. Valid targets: %1.</source>
-          <target>Markmiðið er ekki studd tafla. Gild markmið: %1.</target>
-          <note from="Developer" annotates="general" priority="2">%1 = comma separated registry names; is-IS=Markmiðið er ekki studd tafla. Gild markmið: %1.</note>
-          <note from="Xliff Generator" annotates="general" priority="3">Codeunit Dimensions Find Impl ori - NamedType TargetUnknownLbl</note>
-        </trans-unit>
         <trans-unit id="Enum 3324397316 - EnumValue 3665605423 - Property 2879900210" size-unit="char" translate="yes" xml:space="preserve">
           <source>Completed</source>
           <target>Lokið</target>
@@ -992,6 +980,186 @@
           <target>Bifröst - víddir (lestur)</target>
           <note from="Developer" annotates="general" priority="2">is-IS=Bifröst - víddir (lestur)</note>
           <note from="Xliff Generator" annotates="general" priority="3">PermissionSet BIFROST DIMRead ori - Property Caption</note>
+        </trans-unit>
+        <trans-unit id="Codeunit 234602278 - NamedType 5554086" size-unit="char" translate="yes" xml:space="preserve">
+          <source>"set" or "remove"</source>
+          <target>"set" eða "remove"</target>
+          <note from="Developer" annotates="general" priority="2">is-IS="set" eða "remove"</note>
+          <note from="Xliff Generator" annotates="general" priority="3">Codeunit Dim Corr Preview Impl ori - NamedType ActionExpectedLbl</note>
+        </trans-unit>
+        <trans-unit id="Codeunit 234602278 - NamedType 2323544895" size-unit="char" translate="yes" xml:space="preserve">
+          <source>an array</source>
+          <target>fylki</target>
+          <note from="Developer" annotates="general" priority="2">is-IS=fylki</note>
+          <note from="Xliff Generator" annotates="general" priority="3">Codeunit Dim Corr Preview Impl ori - NamedType ArrayExpectedLbl</note>
+        </trans-unit>
+        <trans-unit id="Codeunit 234602278 - NamedType 70719478" size-unit="char" translate="yes" xml:space="preserve">
+          <source>{code, action: "set"|"remove", value}</source>
+          <target>{code, action: "set"|"remove", value}</target>
+          <note from="Developer" annotates="general" priority="2">is-IS={code, action: "set"|"remove", value}</note>
+          <note from="Xliff Generator" annotates="general" priority="3">Codeunit Dim Corr Preview Impl ori - NamedType ChangeExpectedLbl</note>
+        </trans-unit>
+        <trans-unit id="Codeunit 234602278 - NamedType 3926008563" size-unit="char" translate="yes" xml:space="preserve">
+          <source>a dimension code</source>
+          <target>víddarkóði</target>
+          <note from="Developer" annotates="general" priority="2">is-IS=víddarkóði</note>
+          <note from="Xliff Generator" annotates="general" priority="3">Codeunit Dim Corr Preview Impl ori - NamedType DimensionCodeExpectedLbl</note>
+        </trans-unit>
+        <trans-unit id="Codeunit 234602278 - NamedType 1690589563" size-unit="char" translate="yes" xml:space="preserve">
+          <source>a whole number from 1 to 100000</source>
+          <target>heiltala frá 1 til 100000</target>
+          <note from="Developer" annotates="general" priority="2">is-IS=heiltala frá 1 til 100000</note>
+          <note from="Xliff Generator" annotates="general" priority="3">Codeunit Dim Corr Preview Impl ori - NamedType MaxRowsExpectedLbl</note>
+        </trans-unit>
+        <trans-unit id="Codeunit 234602278 - NamedType 3451652123" size-unit="char" translate="yes" xml:space="preserve">
+          <source>an object</source>
+          <target>hlutur</target>
+          <note from="Developer" annotates="general" priority="2">is-IS=hlutur</note>
+          <note from="Xliff Generator" annotates="general" priority="3">Codeunit Dim Corr Preview Impl ori - NamedType ObjectExpectedLbl</note>
+        </trans-unit>
+        <trans-unit id="Codeunit 234602278 - NamedType 4026973016" size-unit="char" translate="yes" xml:space="preserve">
+          <source>{target, entryNos} or {documentNo, target}</source>
+          <target>{target, entryNos} eða {documentNo, target}</target>
+          <note from="Developer" annotates="general" priority="2">is-IS={target, entryNos} eða {documentNo, target}</note>
+          <note from="Xliff Generator" annotates="general" priority="3">Codeunit Dim Corr Preview Impl ori - NamedType SelectionExpectedLbl</note>
+        </trans-unit>
+        <trans-unit id="Codeunit 234602278 - NamedType 1879669363" size-unit="char" translate="yes" xml:space="preserve">
+          <source>text</source>
+          <target>texti</target>
+          <note from="Developer" annotates="general" priority="2">is-IS=texti</note>
+          <note from="Xliff Generator" annotates="general" priority="3">Codeunit Dim Corr Preview Impl ori - NamedType TextExpectedLbl</note>
+        </trans-unit>
+        <trans-unit id="Codeunit 234602278 - NamedType 2159195321" size-unit="char" translate="yes" xml:space="preserve">
+          <source>a dimension value code</source>
+          <target>víddargildiskóði</target>
+          <note from="Developer" annotates="general" priority="2">is-IS=víddargildiskóði</note>
+          <note from="Xliff Generator" annotates="general" priority="3">Codeunit Dim Corr Preview Impl ori - NamedType ValueExpectedLbl</note>
+        </trans-unit>
+        <trans-unit id="Codeunit 346385187 - NamedType 230429961" size-unit="char" translate="yes" xml:space="preserve">
+          <source>text</source>
+          <target>texti</target>
+          <note from="Developer" annotates="general" priority="2">is-IS=texti</note>
+          <note from="Xliff Generator" annotates="general" priority="3">Codeunit Dim Corr Run Impl ori - NamedType TokenExpectedLbl</note>
+        </trans-unit>
+        <trans-unit id="Codeunit 1637680020 - NamedType 1688226519" size-unit="char" translate="yes" xml:space="preserve">
+          <source>a positive whole number</source>
+          <target>jákvæð heiltala</target>
+          <note from="Developer" annotates="general" priority="2">is-IS=jákvæð heiltala</note>
+          <note from="Xliff Generator" annotates="general" priority="3">Codeunit Dim Corr Undo Impl ori - NamedType NoExpectedLbl</note>
+        </trans-unit>
+        <trans-unit id="Codeunit 1637680020 - NamedType 1879669363" size-unit="char" translate="yes" xml:space="preserve">
+          <source>text</source>
+          <target>texti</target>
+          <note from="Developer" annotates="general" priority="2">is-IS=texti</note>
+          <note from="Xliff Generator" annotates="general" priority="3">Codeunit Dim Corr Undo Impl ori - NamedType TextExpectedLbl</note>
+        </trans-unit>
+        <trans-unit id="Codeunit 2550716704 - NamedType 1690589563" size-unit="char" translate="yes" xml:space="preserve">
+          <source>a whole number from 1 to 1000</source>
+          <target>heiltala frá 1 til 1000</target>
+          <note from="Developer" annotates="general" priority="2">is-IS=heiltala frá 1 til 1000</note>
+          <note from="Xliff Generator" annotates="general" priority="3">Codeunit Dim Correction Get Impl ori - NamedType MaxRowsExpectedLbl</note>
+        </trans-unit>
+        <trans-unit id="Codeunit 1692488925 - NamedType 2213961577" size-unit="char" translate="yes" xml:space="preserve">
+          <source>The target is not a supported table. Did you mean "%1"? Valid targets: %2.</source>
+          <target>Markmiðið er ekki studd tafla. Áttirðu við "%1"? Gild markmið: %2.</target>
+          <note from="Developer" annotates="general" priority="2">%1 = closest registry name, %2 = comma separated registry names; is-IS=Markmiðið er ekki studd tafla. Áttirðu við "%1"? Gild markmið: %2.</note>
+          <note from="Xliff Generator" annotates="general" priority="3">Codeunit Dim Request Check ori - NamedType DidYouMeanLbl</note>
+        </trans-unit>
+        <trans-unit id="Codeunit 1692488925 - NamedType 3866761244" size-unit="char" translate="yes" xml:space="preserve">
+          <source>Send the target as "%1", or one of the other valid names exactly as listed.</source>
+          <target>Sendu markmiðið sem "%1", eða eitt af hinum gildu heitunum nákvæmlega eins og þau eru skráð.</target>
+          <note from="Developer" annotates="general" priority="2">%1 = closest registry name; is-IS=Sendu markmiðið sem "%1", eða eitt af hinum gildu heitunum nákvæmlega eins og þau eru skráð.</note>
+          <note from="Xliff Generator" annotates="general" priority="3">Codeunit Dim Request Check ori - NamedType DidYouMeanNextLbl</note>
+        </trans-unit>
+        <trans-unit id="Codeunit 1692488925 - NamedType 1300278838" size-unit="char" translate="yes" xml:space="preserve">
+          <source>The request has several problems. Each is listed in errors.</source>
+          <target>Beiðnin hefur fleiri en eitt vandamál. Hvert þeirra er í errors.</target>
+          <note from="Developer" annotates="general" priority="2">is-IS=Beiðnin hefur fleiri en eitt vandamál. Hvert þeirra er í errors.</note>
+          <note from="Xliff Generator" annotates="general" priority="3">Codeunit Dim Request Check ori - NamedType ProblemsLbl</note>
+        </trans-unit>
+        <trans-unit id="Codeunit 1692488925 - NamedType 1210662799" size-unit="char" translate="yes" xml:space="preserve">
+          <source>a registry name from Dimensions.Entries.Find</source>
+          <target>heiti úr skránni í Dimensions.Entries.Find</target>
+          <note from="Developer" annotates="general" priority="2">is-IS=heiti úr skránni í Dimensions.Entries.Find</note>
+          <note from="Xliff Generator" annotates="general" priority="3">Codeunit Dim Request Check ori - NamedType TargetExpectedLbl</note>
+        </trans-unit>
+        <trans-unit id="Codeunit 1692488925 - NamedType 1078606080" size-unit="char" translate="yes" xml:space="preserve">
+          <source>Send one of the valid target names exactly as listed.</source>
+          <target>Sendu eitt af gildu heitunum nákvæmlega eins og þau eru skráð.</target>
+          <note from="Developer" annotates="general" priority="2">is-IS=Sendu eitt af gildu heitunum nákvæmlega eins og þau eru skráð.</note>
+          <note from="Xliff Generator" annotates="general" priority="3">Codeunit Dim Request Check ori - NamedType TargetNextLbl</note>
+        </trans-unit>
+        <trans-unit id="Codeunit 1692488925 - NamedType 811242253" size-unit="char" translate="yes" xml:space="preserve">
+          <source>The target is not a supported table. Valid targets: %1.</source>
+          <target>Markmiðið er ekki studd tafla. Gild markmið: %1.</target>
+          <note from="Developer" annotates="general" priority="2">%1 = comma separated registry names; is-IS=Markmiðið er ekki studd tafla. Gild markmið: %1.</note>
+          <note from="Xliff Generator" annotates="general" priority="3">Codeunit Dim Request Check ori - NamedType UnknownTargetLbl</note>
+        </trans-unit>
+        <trans-unit id="Codeunit 1609844848 - NamedType 2323544895" size-unit="char" translate="yes" xml:space="preserve">
+          <source>an array of dimension codes</source>
+          <target>fylki af víddarkóðum</target>
+          <note from="Developer" annotates="general" priority="2">is-IS=fylki af víddarkóðum</note>
+          <note from="Xliff Generator" annotates="general" priority="3">Codeunit Dim Setup Msg Mgt ori - NamedType ArrayExpectedLbl</note>
+        </trans-unit>
+        <trans-unit id="Codeunit 1609844848 - NamedType 3030677188" size-unit="char" translate="yes" xml:space="preserve">
+          <source>true or false</source>
+          <target>true eða false</target>
+          <note from="Developer" annotates="general" priority="2">is-IS=true eða false</note>
+          <note from="Xliff Generator" annotates="general" priority="3">Codeunit Dim Setup Msg Mgt ori - NamedType BooleanExpectedLbl</note>
+        </trans-unit>
+        <trans-unit id="Codeunit 1609844848 - NamedType 3958836406" size-unit="char" translate="yes" xml:space="preserve">
+          <source>a whole number</source>
+          <target>heiltala</target>
+          <note from="Developer" annotates="general" priority="2">is-IS=heiltala</note>
+          <note from="Xliff Generator" annotates="general" priority="3">Codeunit Dim Setup Msg Mgt ori - NamedType IntegerExpectedLbl</note>
+        </trans-unit>
+        <trans-unit id="Codeunit 1609844848 - NamedType 198866909" size-unit="char" translate="yes" xml:space="preserve">
+          <source>a whole number from %1 to %2</source>
+          <target>heiltala frá %1 til %2</target>
+          <note from="Developer" annotates="general" priority="2">%1 = minimum, %2 = maximum; is-IS=heiltala frá %1 til %2</note>
+          <note from="Xliff Generator" annotates="general" priority="3">Codeunit Dim Setup Msg Mgt ori - NamedType RangeExpectedLbl</note>
+        </trans-unit>
+        <trans-unit id="Codeunit 1609844848 - NamedType 1879669363" size-unit="char" translate="yes" xml:space="preserve">
+          <source>text</source>
+          <target>texti</target>
+          <note from="Developer" annotates="general" priority="2">is-IS=texti</note>
+          <note from="Xliff Generator" annotates="general" priority="3">Codeunit Dim Setup Msg Mgt ori - NamedType TextExpectedLbl</note>
+        </trans-unit>
+        <trans-unit id="Codeunit 1706741566 - NamedType 2323544895" size-unit="char" translate="yes" xml:space="preserve">
+          <source>an array</source>
+          <target>fylki</target>
+          <note from="Developer" annotates="general" priority="2">is-IS=fylki</note>
+          <note from="Xliff Generator" annotates="general" priority="3">Codeunit Dimensions Find Impl ori - NamedType ArrayExpectedLbl</note>
+        </trans-unit>
+        <trans-unit id="Codeunit 1706741566 - NamedType 1517174662" size-unit="char" translate="yes" xml:space="preserve">
+          <source>a number or text key, at most 1000 keys</source>
+          <target>tölu- eða textalykill, í mesta lagi 1000 lyklar</target>
+          <note from="Developer" annotates="general" priority="2">is-IS=tölu- eða textalykill, í mesta lagi 1000 lyklar</note>
+          <note from="Xliff Generator" annotates="general" priority="3">Codeunit Dimensions Find Impl ori - NamedType EntryNosExpectedLbl</note>
+        </trans-unit>
+        <trans-unit id="Codeunit 1706741566 - NamedType 1690589563" size-unit="char" translate="yes" xml:space="preserve">
+          <source>a whole number from 1 to 1000</source>
+          <target>heiltala frá 1 til 1000</target>
+          <note from="Developer" annotates="general" priority="2">is-IS=heiltala frá 1 til 1000</note>
+          <note from="Xliff Generator" annotates="general" priority="3">Codeunit Dimensions Find Impl ori - NamedType MaxRowsExpectedLbl</note>
+        </trans-unit>
+        <trans-unit id="Codeunit 1706741566 - NamedType 3451652123" size-unit="char" translate="yes" xml:space="preserve">
+          <source>an object {code, value}</source>
+          <target>hlutur {code, value}</target>
+          <note from="Developer" annotates="general" priority="2">is-IS=hlutur {code, value}</note>
+          <note from="Xliff Generator" annotates="general" priority="3">Codeunit Dimensions Find Impl ori - NamedType ObjectExpectedLbl</note>
+        </trans-unit>
+        <trans-unit id="Codeunit 1706741566 - NamedType 1210662799" size-unit="char" translate="yes" xml:space="preserve">
+          <source>a registry name from Dimensions.Entries.Find, or documentNo</source>
+          <target>heiti úr skránni í Dimensions.Entries.Find, eða documentNo</target>
+          <note from="Developer" annotates="general" priority="2">is-IS=heiti úr skránni í Dimensions.Entries.Find, eða documentNo</note>
+          <note from="Xliff Generator" annotates="general" priority="3">Codeunit Dimensions Find Impl ori - NamedType TargetExpectedLbl</note>
+        </trans-unit>
+        <trans-unit id="Codeunit 1706741566 - NamedType 1879669363" size-unit="char" translate="yes" xml:space="preserve">
+          <source>text</source>
+          <target>texti</target>
+          <note from="Developer" annotates="general" priority="2">is-IS=texti</note>
+          <note from="Xliff Generator" annotates="general" priority="3">Codeunit Dimensions Find Impl ori - NamedType TextExpectedLbl</note>
         </trans-unit>
       </group>
     </body>

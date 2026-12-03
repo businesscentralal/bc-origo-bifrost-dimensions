@@ -29,6 +29,11 @@ codeunit 10076499 "Dim Setup Msg Mgt ori"
         ThresholdRangeErr: Label 'backgroundThreshold must be between %1 and %2.', Comment = '%1 = lowest allowed value, %2 = highest allowed value; is-IS=backgroundThreshold verður að vera á bilinu %1 til %2.';
         ThresholdNextLbl: Label 'Send a whole number of rows from 1 to 100000, for example 500.', Comment = 'is-IS=Sendu heiltölu lína frá 1 til 100000, til dæmis 500.';
         RequireReasonFormatErr: Label 'requireReason must be true or false.', Comment = 'is-IS=requireReason verður að vera true eða false.';
+        BooleanExpectedLbl: Label 'true or false', Comment = 'is-IS=true eða false';
+        IntegerExpectedLbl: Label 'a whole number', Comment = 'is-IS=heiltala';
+        RangeExpectedLbl: Label 'a whole number from %1 to %2', Comment = '%1 = minimum, %2 = maximum; is-IS=heiltala frá %1 til %2';
+        ArrayExpectedLbl: Label 'an array of dimension codes', Comment = 'is-IS=fylki af víddarkóðum';
+        TextExpectedLbl: Label 'text', Comment = 'is-IS=texti';
         RequireReasonNextLbl: Label 'Send requireReason as a JSON boolean, true or false.', Comment = 'is-IS=Sendu requireReason sem JSON-sanngildi, true eða false.';
         BlockedFormatErr: Label 'blockedDimensions must be an array of dimension codes.', Comment = 'is-IS=blockedDimensions verður að vera fylki af víddarkóðum.';
         BlockedFormatNextLbl: Label 'Send blockedDimensions as an array of strings, for example ["AREA"], or [] to clear the Bifrost list.', Comment = 'is-IS=Sendu blockedDimensions sem fylki af strengjum, til dæmis ["AREA"], eða [] til að hreinsa Bifröst-listann.';
@@ -92,6 +97,7 @@ codeunit 10076499 "Dim Setup Msg Mgt ori"
     var
         Setup: Record "Dimension Corr. Setup ori";
         TempNewBlocked: Record "Dim. Corr. Blocked Dim. ori" temporary;
+        Check: Codeunit "Dim Request Check ori";
         Token: JsonToken;
         Threshold: Integer;
         RequireReason: Boolean;
@@ -102,22 +108,18 @@ codeunit 10076499 "Dim Setup Msg Mgt ori"
         InitBounds();
         HasThreshold := Request.Get(ThresholdKeyTok, Token);
         if HasThreshold then
-            if not ReadThreshold(Token, Threshold, Argument) then
-                exit(false);
+            ReadThreshold(Token, Threshold, Argument);
         HasRequireReason := Request.Get(RequireReasonKeyTok, Token);
         if HasRequireReason then
-            if not ReadBooleanToken(Token, RequireReason) then begin
-                Argument.RespondWithError(Enum::"Bifrost Error Code ori"::InvalidParameterFormat, RequireReasonFormatErr, RequireReasonKeyTok, '', '', RequireReasonNextLbl);
-                exit(false);
-            end;
+            if not ReadBooleanToken(Token, RequireReason) then
+                Argument.AddError(Enum::"Bifrost Error Code ori"::InvalidParameterFormat, RequireReasonFormatErr, RequireReasonKeyTok, Check.Received(Token), BooleanExpectedLbl, RequireReasonNextLbl);
         HasBlocked := Request.Get(BlockedKeyTok, Token);
         if HasBlocked then
-            if not ReadBlockedList(Token, TempNewBlocked, Argument) then
-                exit(false);
-        if not (HasThreshold or HasRequireReason or HasBlocked) then begin
-            Argument.RespondWithError(Enum::"Bifrost Error Code ori"::MissingParameter, NothingToSetErr, '', '', '', NothingToSetNextLbl);
+            ReadBlockedList(Token, TempNewBlocked, Argument);
+        if not (HasThreshold or HasRequireReason or HasBlocked) then
+            Argument.AddError(Enum::"Bifrost Error Code ori"::MissingParameter, NothingToSetErr, '', '', '', NothingToSetNextLbl);
+        if not Check.Finish(Argument) then
             exit(false);
-        end;
 
         // Every value is validated above; only now is anything written.
         if HasThreshold or HasRequireReason then begin
@@ -136,54 +138,53 @@ codeunit 10076499 "Dim Setup Msg Mgt ori"
         exit(true);
     end;
 
-    local procedure ReadThreshold(Token: JsonToken; var Threshold: Integer; var Argument: Record "Message Argument ori"): Boolean
+    local procedure ReadThreshold(Token: JsonToken; var Threshold: Integer; var Argument: Record "Message Argument ori")
     var
+        Check: Codeunit "Dim Request Check ori";
         DecimalValue: Decimal;
     begin
-        if not ReadNumberToken(Token, DecimalValue) then begin
-            Argument.RespondWithError(Enum::"Bifrost Error Code ori"::InvalidParameterFormat, ThresholdFormatErr, ThresholdKeyTok, '', '', ThresholdNextLbl);
-            exit(false);
-        end;
-        if DecimalValue <> Round(DecimalValue, 1) then begin
-            Argument.RespondWithError(Enum::"Bifrost Error Code ori"::InvalidParameterFormat, ThresholdFormatErr, ThresholdKeyTok, '', '', ThresholdNextLbl);
-            exit(false);
+        if (not ReadNumberToken(Token, DecimalValue)) or (DecimalValue <> Round(DecimalValue, 1)) then begin
+            Argument.AddError(Enum::"Bifrost Error Code ori"::InvalidParameterFormat, ThresholdFormatErr, ThresholdKeyTok, Check.Received(Token), IntegerExpectedLbl, ThresholdNextLbl);
+            exit;
         end;
         if (DecimalValue < MinThreshold) or (DecimalValue > MaxThreshold) then begin
-            Argument.RespondWithError(Enum::"Bifrost Error Code ori"::InvalidParameter, StrSubstNo(ThresholdRangeErr, MinThreshold, MaxThreshold), ThresholdKeyTok, '', '', ThresholdNextLbl);
-            exit(false);
+            Argument.AddError(Enum::"Bifrost Error Code ori"::InvalidParameter, StrSubstNo(ThresholdRangeErr, MinThreshold, MaxThreshold), ThresholdKeyTok, Check.Received(Token), StrSubstNo(RangeExpectedLbl, MinThreshold, MaxThreshold), ThresholdNextLbl);
+            exit;
         end;
         Threshold := DecimalValue;
-        exit(true);
     end;
 
-    local procedure ReadBlockedList(Token: JsonToken; var TempNewBlocked: Record "Dim. Corr. Blocked Dim. ori" temporary; var Argument: Record "Message Argument ori"): Boolean
+    local procedure ReadBlockedList(Token: JsonToken; var TempNewBlocked: Record "Dim. Corr. Blocked Dim. ori" temporary; var Argument: Record "Message Argument ori")
     var
         Dimension: Record Dimension;
+        Check: Codeunit "Dim Request Check ori";
         Item: JsonToken;
         CodeText: Text;
+        Index: Integer;
+        Path: Text;
     begin
         if not Token.IsArray() then begin
-            Argument.RespondWithError(Enum::"Bifrost Error Code ori"::InvalidParameterFormat, BlockedFormatErr, BlockedKeyTok, '', '', BlockedFormatNextLbl);
-            exit(false);
+            Argument.AddError(Enum::"Bifrost Error Code ori"::InvalidParameterFormat, BlockedFormatErr, BlockedKeyTok, Check.Received(Token), ArrayExpectedLbl, BlockedFormatNextLbl);
+            exit;
         end;
         foreach Item in Token.AsArray() do begin
-            if not ReadStringToken(Item, CodeText) then begin
-                Argument.RespondWithError(Enum::"Bifrost Error Code ori"::InvalidParameterFormat, BlockedFormatErr, BlockedKeyTok, '', '', BlockedFormatNextLbl);
-                exit(false);
+            Index += 1;
+            Path := StrSubstNo('%1[%2]', BlockedKeyTok, Index);
+            if not ReadStringToken(Item, CodeText) then
+                Argument.AddError(Enum::"Bifrost Error Code ori"::InvalidParameterFormat, BlockedFormatErr, Path, Check.Received(Item), TextExpectedLbl, BlockedFormatNextLbl)
+            else begin
+                CodeText := UpperCase(CodeText.Trim());
+                if (CodeText = '') or (StrLen(CodeText) > MaxStrLen(Dimension.Code)) then
+                    Argument.AddError(Enum::"Bifrost Error Code ori"::RecordNotFound, StrSubstNo(UnknownDimensionErr, CopyStr(CodeText, 1, 50)), Path, CopyStr(CodeText, 1, 250), '', UnknownDimensionNextLbl)
+                else
+                    if not Dimension.Get(CopyStr(CodeText, 1, MaxStrLen(Dimension.Code))) then
+                        Argument.AddError(Enum::"Bifrost Error Code ori"::RecordNotFound, StrSubstNo(UnknownDimensionErr, CodeText), Path, CodeText, '', UnknownDimensionNextLbl)
+                    else begin
+                        TempNewBlocked."Dimension Code" := Dimension.Code;
+                        if TempNewBlocked.Insert() then;
+                    end;
             end;
-            CodeText := UpperCase(CodeText.Trim());
-            if (CodeText = '') or (StrLen(CodeText) > MaxStrLen(Dimension.Code)) then begin
-                Argument.RespondWithError(Enum::"Bifrost Error Code ori"::RecordNotFound, StrSubstNo(UnknownDimensionErr, CopyStr(CodeText, 1, 50)), BlockedKeyTok, '', '', UnknownDimensionNextLbl);
-                exit(false);
-            end;
-            if not Dimension.Get(CopyStr(CodeText, 1, MaxStrLen(Dimension.Code))) then begin
-                Argument.RespondWithError(Enum::"Bifrost Error Code ori"::RecordNotFound, StrSubstNo(UnknownDimensionErr, CodeText), BlockedKeyTok, '', '', UnknownDimensionNextLbl);
-                exit(false);
-            end;
-            TempNewBlocked."Dimension Code" := Dimension.Code;
-            if TempNewBlocked.Insert() then;
         end;
-        exit(true);
     end;
 
     local procedure ReplaceBlockedList(var TempNewBlocked: Record "Dim. Corr. Blocked Dim. ori" temporary)
@@ -349,6 +350,7 @@ codeunit 10076499 "Dim Setup Msg Mgt ori"
         Result.Add(Contracts.ErrorEntry(Enum::"Bifrost Error Code ori"::InvalidParameter, 'backgroundThreshold is below 1 or above 100000.', 'Send a whole number from 1 to 100000.'));
         Result.Add(Contracts.ErrorEntry(Enum::"Bifrost Error Code ori"::RecordNotFound, 'A code in blockedDimensions is not an existing dimension. Nothing is changed.', 'Use an existing dimension code and send the whole list again.'));
         Result.Add(Contracts.ErrorEntry(Enum::"Bifrost Error Code ori"::PermissionDenied, 'The user cannot change the setup.', 'Assign the BIFROST DIMFull ori permission set.'));
+        Result.Add(Contracts.ErrorEntry(Enum::"Bifrost Error Code ori"::MultipleErrors, 'Two or more request values are wrong. Every problem is listed in errors[] with its parameter path (for example changes[1].action), the value received and what was expected.', 'Fix every listed parameter and send the request again.'));
     end;
 
     /// <summary>Declares the effect of the call.</summary>

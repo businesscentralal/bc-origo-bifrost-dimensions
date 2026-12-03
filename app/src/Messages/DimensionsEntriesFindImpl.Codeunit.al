@@ -104,7 +104,6 @@ codeunit 10076494 "Dimensions Find Impl ori" implements "Msg Interface ori", "Ms
         KeywordsLbl: Label 'dimensions, correct dimensions, dimension correction, posted entries, posted documents, find entries by dimension, dimension set', Comment = 'is-IS=víddir, leiðrétta víddir, víddaleiðrétting, bókaðar færslur, bókuð skjöl, finna færslur eftir víddum, víddasett';
         NotesLbl: Label 'Submit to POST /queues. Read-only: nothing is written. Without target, documentNo searches every supported table (header, lines and ledger entries). includeLines adds the document lines to a single document target. Row order follows the primary key of each table; truncated is true when more rows exist than maxRows.', Comment = 'is-IS=Sent á POST /queues. Les eingöngu: engu er breytt. Án target leitar documentNo í öllum studdum töflum (haus, línur og færslur). includeLines bætir línum skjals við eitt skjalamarkmið. Röð fylgir aðallykli hverrar töflu; truncated er true þegar fleiri línur eru til en maxRows.';
         TargetMissingLbl: Label 'target is missing. Send a registry name, or documentNo to search every table.', Comment = 'is-IS=target vantar. Sendu heiti úr skránni, eða documentNo til að leita í öllum töflum.';
-        TargetUnknownLbl: Label 'The target is not a supported table. Valid targets: %1.', Comment = '%1 = comma separated registry names; is-IS=Markmiðið er ekki studd tafla. Gild markmið: %1.';
         TargetNextStepLbl: Label 'Send one of the valid target names exactly as listed.', Comment = 'is-IS=Sendu eitt af gildu heitunum nákvæmlega eins og þau eru skráð.';
         FormatLbl: Label '%1 has the wrong type.', Comment = '%1 = parameter name; is-IS=%1 er af röngu tagi.';
         FormatNextStepLbl: Label 'Send text for text parameters, YYYY-MM-DD for dates, a whole number for maxRows and arrays for dimensions and entryNos.', Comment = 'is-IS=Sendu texta fyrir textabreytur, ÁÁÁÁ-MM-DD fyrir dagsetningar, heiltölu fyrir maxRows og fylki fyrir dimensions og entryNos.';
@@ -115,6 +114,12 @@ codeunit 10076494 "Dimensions Find Impl ori" implements "Msg Interface ori", "Ms
         MaxRowsLbl: Label 'maxRows must be a whole number from 1 to 1000.', Comment = 'is-IS=maxRows verður að vera heiltala frá 1 til 1000.';
         MaxRowsNextStepLbl: Label 'Send maxRows between 1 and 1000, or omit it for 100.', Comment = 'is-IS=Sendu maxRows á bilinu 1 til 1000, eða slepptu því fyrir 100.';
         EntryNosLbl: Label 'entryNos needs a target, a list of at most 1000 keys, and keys without filter characters.', Comment = 'is-IS=entryNos þarf target, í mesta lagi 1000 lykla og lykla án síunartákna.';
+        MaxRowsExpectedLbl: Label 'a whole number from 1 to 1000', Comment = 'is-IS=heiltala frá 1 til 1000';
+        TextExpectedLbl: Label 'text', Comment = 'is-IS=texti';
+        ArrayExpectedLbl: Label 'an array', Comment = 'is-IS=fylki';
+        ObjectExpectedLbl: Label 'an object {code, value}', Comment = 'is-IS=hlutur {code, value}';
+        TargetExpectedLbl: Label 'a registry name from Dimensions.Entries.Find, or documentNo', Comment = 'is-IS=heiti úr skránni í Dimensions.Entries.Find, eða documentNo';
+        EntryNosExpectedLbl: Label 'a number or text key, at most 1000 keys', Comment = 'is-IS=tölu- eða textalykill, í mesta lagi 1000 lyklar';
         EntryNosNextStepLbl: Label 'Send target together with entryNos, using the keys of that table.', Comment = 'is-IS=Sendu target ásamt entryNos með lyklum þeirrar töflu.';
 
     /// <summary>Reports availability.</summary>
@@ -486,64 +491,49 @@ codeunit 10076494 "Dimensions Find Impl ori" implements "Msg Interface ori", "Ms
     var
         Request: JsonObject;
         Token: JsonToken;
-        Value: Text;
         Target: Enum "Dim. Correction Target ori";
-        Array: JsonArray;
+        DateReader: Codeunit "Request Value Reader ori";
+        Check: Codeunit "Dim Request Check ori";
+        TextsAreValid: Boolean;
+        DatesAreValid: Boolean;
     begin
         Request := Argument.GetRequestJson();
         MaxRows := 100;
         if Request.Get('maxRows', Token) then
             if not ReadMaxRows(Token) then begin
-                Argument.RespondWithError(Enum::"Bifrost Error Code ori"::InvalidParameter, MaxRowsLbl, 'maxRows', '', '', MaxRowsNextStepLbl);
-                exit(false);
+                MaxRows := 100;
+                Argument.AddError(Enum::"Bifrost Error Code ori"::InvalidParameter, MaxRowsLbl, 'maxRows', Check.Received(Token), MaxRowsExpectedLbl, MaxRowsNextStepLbl);
             end;
-        if not ReadOptionalText(Argument, Request, 'target', TargetName) then
-            exit(false);
-        if not ReadOptionalText(Argument, Request, 'documentNo', DocumentNo) then
-            exit(false);
-        if not ReadOptionalText(Argument, Request, 'sourceNo', SourceNo) then
-            exit(false);
-        if TargetName = '' then begin
-            if DocumentNo = '' then begin
-                Argument.RespondWithError(Enum::"Bifrost Error Code ori"::MissingParameter, TargetMissingLbl, 'target', '', '', TargetNextStepLbl);
-                exit(false);
-            end;
-        end else
-            if not Registry.FindTarget(TargetName, Target) then begin
-                Argument.RespondWithError(Enum::"Bifrost Error Code ori"::InvalidParameter, StrSubstNo(TargetUnknownLbl, Registry.ValidNames()), 'target', '', '', TargetNextStepLbl);
-                exit(false);
-            end;
-        if not ReadDate(Argument, Request, 'postingDateFrom', PostingDateFrom) then
-            exit(false);
-        if not ReadDate(Argument, Request, 'postingDateTo', PostingDateTo) then
-            exit(false);
-        if (PostingDateFrom <> 0D) and (PostingDateTo <> 0D) and (PostingDateFrom > PostingDateTo) then begin
-            Argument.RespondWithError(Enum::"Bifrost Error Code ori"::InvalidParameter, DateRangeLbl, 'postingDateFrom', '', '', DateRangeNextStepLbl);
-            exit(false);
-        end;
+        TextsAreValid := ReadOptionalText(Argument, Request, 'target', TargetName);
+        TextsAreValid := ReadOptionalText(Argument, Request, 'documentNo', DocumentNo) and TextsAreValid;
+        TextsAreValid := ReadOptionalText(Argument, Request, 'sourceNo', SourceNo) and TextsAreValid;
+        if TextsAreValid then
+            if TargetName = '' then begin
+                if DocumentNo = '' then
+                    Argument.AddError(Enum::"Bifrost Error Code ori"::MissingParameter, TargetMissingLbl, 'target', '', TargetExpectedLbl, TargetNextStepLbl);
+            end else
+                if not Registry.FindTarget(TargetName, Target) then
+                    Check.AddUnknownTarget(Argument, 'target', TargetName);
+        PostingDateFrom := 0D;
+        PostingDateTo := 0D;
+        DatesAreValid := DateReader.TryReadDate(Argument, Request, 'postingDateFrom', false, PostingDateFrom);
+        DatesAreValid := DateReader.TryReadDate(Argument, Request, 'postingDateTo', false, PostingDateTo) and DatesAreValid;
+        if DatesAreValid and (PostingDateFrom <> 0D) and (PostingDateTo <> 0D) and (PostingDateFrom > PostingDateTo) then
+            Argument.AddError(Enum::"Bifrost Error Code ori"::InvalidParameter, DateRangeLbl, 'postingDateFrom', Format(PostingDateFrom, 0, 9), '', DateRangeNextStepLbl);
         if Request.Get('includeLines', Token) then
             if Token.IsValue() then
                 IncludeLines := Token.AsValue().AsBoolean();
-        if Request.Get('dimensions', Token) then begin
-            if not Token.IsArray() then begin
-                Argument.RespondWithError(Enum::"Bifrost Error Code ori"::InvalidParameterFormat, StrSubstNo(FormatLbl, 'dimensions'), 'dimensions', '', '', FormatNextStepLbl);
-                exit(false);
-            end;
-            if not ReadDimensions(Argument, Token.AsArray()) then
-                exit(false);
-        end;
-        if Request.Get('entryNos', Token) then begin
-            if not Token.IsArray() then begin
-                Argument.RespondWithError(Enum::"Bifrost Error Code ori"::InvalidParameterFormat, StrSubstNo(FormatLbl, 'entryNos'), 'entryNos', '', '', FormatNextStepLbl);
-                exit(false);
-            end;
-            Array := Token.AsArray();
-            if not ReadEntryNos(Array) then begin
-                Argument.RespondWithError(Enum::"Bifrost Error Code ori"::InvalidParameter, EntryNosLbl, 'entryNos', '', '', EntryNosNextStepLbl);
-                exit(false);
-            end;
-        end;
-        exit(true);
+        if Request.Get('dimensions', Token) then
+            if not Token.IsArray() then
+                Argument.AddError(Enum::"Bifrost Error Code ori"::InvalidParameterFormat, StrSubstNo(FormatLbl, 'dimensions'), 'dimensions', Check.Received(Token), ArrayExpectedLbl, FormatNextStepLbl)
+            else
+                ReadDimensions(Argument, Token.AsArray());
+        if Request.Get('entryNos', Token) then
+            if not Token.IsArray() then
+                Argument.AddError(Enum::"Bifrost Error Code ori"::InvalidParameterFormat, StrSubstNo(FormatLbl, 'entryNos'), 'entryNos', Check.Received(Token), ArrayExpectedLbl, FormatNextStepLbl)
+            else
+                ReadEntryNos(Argument, Token.AsArray(), TextsAreValid);
+        exit(Check.Finish(Argument));
     end;
 
     local procedure ReadMaxRows(Token: JsonToken): Boolean
@@ -560,31 +550,18 @@ codeunit 10076494 "Dimensions Find Impl ori" implements "Msg Interface ori", "Ms
 
     local procedure ReadOptionalText(var Argument: Record "Message Argument ori"; Request: JsonObject; Name: Text; var Value: Text): Boolean
     var
+        Check: Codeunit "Dim Request Check ori";
         Token: JsonToken;
     begin
         Value := '';
         if not Request.Get(Name, Token) then
             exit(true);
         if not ReadString(Token, Value) then begin
-            Argument.RespondWithError(Enum::"Bifrost Error Code ori"::InvalidParameterFormat, StrSubstNo(FormatLbl, Name), Name, '', '', FormatNextStepLbl);
+            Value := '';
+            Argument.AddError(Enum::"Bifrost Error Code ori"::InvalidParameterFormat, StrSubstNo(FormatLbl, Name), Name, Check.Received(Token), TextExpectedLbl, FormatNextStepLbl);
             exit(false);
         end;
         exit(true);
-    end;
-
-    local procedure ReadDate(var Argument: Record "Message Argument ori"; Request: JsonObject; Name: Text; var Value: Date): Boolean
-    var
-        Token: JsonToken;
-        Text: Text;
-    begin
-        Value := 0D;
-        if not Request.Get(Name, Token) then
-            exit(true);
-        if ReadString(Token, Text) then
-            if (Text = '') or Evaluate(Value, Text, 9) then
-                exit(true);
-        Argument.RespondWithError(Enum::"Bifrost Error Code ori"::InvalidParameterFormat, StrSubstNo(FormatLbl, Name), Name, '', '', FormatNextStepLbl);
-        exit(false);
     end;
 
     local procedure ReadString(Token: JsonToken; var Value: Text): Boolean
@@ -603,56 +580,70 @@ codeunit 10076494 "Dimensions Find Impl ori" implements "Msg Interface ori", "Ms
         exit(true);
     end;
 
-    local procedure ReadDimensions(var Argument: Record "Message Argument ori"; Items: JsonArray): Boolean
+    local procedure ReadDimensions(var Argument: Record "Message Argument ori"; Items: JsonArray)
     var
         Dimension: Record Dimension;
+        Check: Codeunit "Dim Request Check ori";
         Item: JsonToken;
         Token: JsonToken;
         Entry: JsonObject;
         CodeText: Text;
         ValueText: Text;
+        Index: Integer;
+        Path: Text;
     begin
         foreach Item in Items do begin
-            if not Item.IsObject() then begin
-                Argument.RespondWithError(Enum::"Bifrost Error Code ori"::InvalidParameterFormat, StrSubstNo(FormatLbl, 'dimensions'), 'dimensions', '', '', FormatNextStepLbl);
-                exit(false);
+            Index += 1;
+            Path := StrSubstNo('dimensions[%1]', Index);
+            if not Item.IsObject() then
+                Argument.AddError(Enum::"Bifrost Error Code ori"::InvalidParameterFormat, StrSubstNo(FormatLbl, Path), Path, Check.Received(Item), ObjectExpectedLbl, FormatNextStepLbl)
+            else begin
+                Entry := Item.AsObject();
+                if not (Entry.Get('code', Token) and ReadString(Token, CodeText)) then
+                    Argument.AddError(Enum::"Bifrost Error Code ori"::InvalidParameterFormat, StrSubstNo(FormatLbl, Path + '.code'), Path + '.code', Check.Received(Item), TextExpectedLbl, FormatNextStepLbl)
+                else
+                    if not (Entry.Get('value', Token) and ReadString(Token, ValueText)) then
+                        Argument.AddError(Enum::"Bifrost Error Code ori"::InvalidParameterFormat, StrSubstNo(FormatLbl, Path + '.value'), Path + '.value', Check.Received(Item), TextExpectedLbl, FormatNextStepLbl)
+                    else
+                        if (StrLen(CodeText) > MaxStrLen(Dimension.Code)) or not Dimension.Get(CopyStr(CodeText, 1, MaxStrLen(Dimension.Code))) then
+                            Argument.AddError(Enum::"Bifrost Error Code ori"::InvalidParameter, StrSubstNo(DimensionUnknownLbl, CodeText), Path + '.code', CopyStr(CodeText, 1, 250), '', DimensionNextStepLbl)
+                        else begin
+                            DimensionCodes.Add(Dimension.Code);
+                            DimensionValues.Add(ValueText);
+                        end;
             end;
-            Entry := Item.AsObject();
-            if not (Entry.Get('code', Token) and ReadString(Token, CodeText) and Entry.Get('value', Token) and ReadString(Token, ValueText)) then begin
-                Argument.RespondWithError(Enum::"Bifrost Error Code ori"::InvalidParameterFormat, StrSubstNo(FormatLbl, 'dimensions'), 'dimensions', '', '', FormatNextStepLbl);
-                exit(false);
-            end;
-            if (StrLen(CodeText) > MaxStrLen(Dimension.Code)) or not Dimension.Get(CopyStr(CodeText, 1, MaxStrLen(Dimension.Code))) then begin
-                Argument.RespondWithError(Enum::"Bifrost Error Code ori"::InvalidParameter, StrSubstNo(DimensionUnknownLbl, CodeText), 'dimensions', '', '', DimensionNextStepLbl);
-                exit(false);
-            end;
-            DimensionCodes.Add(Dimension.Code);
-            DimensionValues.Add(ValueText);
         end;
-        exit(true);
     end;
 
-    local procedure ReadEntryNos(Items: JsonArray): Boolean
+    local procedure ReadEntryNos(var Argument: Record "Message Argument ori"; Items: JsonArray; TextsAreValid: Boolean)
     var
+        Check: Codeunit "Dim Request Check ori";
         Item: JsonToken;
         Serialized: Text;
         KeyText: Text;
+        Index: Integer;
     begin
-        if (TargetName = '') or (Items.Count() > 1000) then
-            exit(false);
-        foreach Item in Items do begin
-            if not Item.IsValue() then
-                exit(false);
-            Item.WriteTo(Serialized);
-            if Item.AsValue().IsNull() then
-                exit(false);
-            if CopyStr(Serialized, 1, 1) = '"' then
-                KeyText := Item.AsValue().AsText()
-            else
-                KeyText := Serialized;
-            EntryKeys.Add(KeyText);
+        if TextsAreValid and (TargetName = '') then begin
+            Argument.AddError(Enum::"Bifrost Error Code ori"::InvalidParameter, EntryNosLbl, 'entryNos', '', '', EntryNosNextStepLbl);
+            exit;
         end;
-        exit(true);
+        if Items.Count() > 1000 then begin
+            Argument.AddError(Enum::"Bifrost Error Code ori"::InvalidParameter, EntryNosLbl, 'entryNos', Format(Items.Count()), EntryNosExpectedLbl, EntryNosNextStepLbl);
+            exit;
+        end;
+        foreach Item in Items do begin
+            Index += 1;
+            if (not Item.IsValue()) or Item.AsValue().IsNull() then
+                Argument.AddError(Enum::"Bifrost Error Code ori"::InvalidParameter, EntryNosLbl, StrSubstNo('entryNos[%1]', Index), Check.Received(Item), EntryNosExpectedLbl, EntryNosNextStepLbl)
+            else begin
+                Item.WriteTo(Serialized);
+                if CopyStr(Serialized, 1, 1) = '"' then
+                    KeyText := Item.AsValue().AsText()
+                else
+                    KeyText := Serialized;
+                EntryKeys.Add(KeyText);
+            end;
+        end;
     end;
 
     /// <summary>Returns the envelope contract chapter.</summary>
@@ -735,6 +726,7 @@ codeunit 10076494 "Dimensions Find Impl ori" implements "Msg Interface ori", "Ms
         Errors.Add(Contracts.ErrorEntry(Enum::"Bifrost Error Code ori"::MissingParameter, 'Neither target nor documentNo is given.', 'Send target, or documentNo to search every table.'));
         Errors.Add(Contracts.ErrorEntry(Enum::"Bifrost Error Code ori"::InvalidParameter, 'Unknown target (the valid names are listed), unknown dimension code, postingDateFrom after postingDateTo, maxRows outside 1-1000, or invalid entryNos.', 'Follow the parameters chapter; nothing was written.'));
         Errors.Add(Contracts.ErrorEntry(Enum::"Bifrost Error Code ori"::InvalidParameterFormat, 'A parameter has the wrong type or date format.', 'Send text, YYYY-MM-DD dates and arrays as described.'));
+        Errors.Add(Contracts.ErrorEntry(Enum::"Bifrost Error Code ori"::MultipleErrors, 'Two or more request values are wrong. Every problem is listed in errors[] with its parameter path (for example changes[1].action), the value received and what was expected.', 'Fix every listed parameter and send the request again.'));
         exit(true);
     end;
 

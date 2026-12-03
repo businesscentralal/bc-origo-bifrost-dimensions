@@ -5,6 +5,7 @@ All notable changes to Bifrost Dimensions are documented here.
 ## [Unreleased]
 
 ### Changed
+- Request validation of `Dimensions.Entries.Find`, `Dimensions.Correction.Preview`, `Run`, `Undo`, `Get` and `Dimensions.Setup.Set` (#18, DT-G313, DT-G315): every wrong request value is collected and answered at once, as `MultipleErrors` with `errors[]` when there are two or more and as the single typed error otherwise (codes unchanged). Each error has an indexed `parameter` path (`changes[1].action`, `selection[2].target`, `entryNos[3]`), the value `received` and `expected`. Dates are read with Foundation's `Request Value Reader ori`.TryReadDate, so `26.09.2026` is answered with the `2026-09-26` suggestion. An unknown target names the closest registry name (`Did you mean "Sales Invoice"?`, ignoring case, spaces and a plural s) and still lists the valid names. Nothing is written on a refused Run, Undo or Setup.Set. New codeunit 10076526 `Dim Request Check ori`; is-IS texts added; help `errors[]` lists MultipleErrors. Tests 98302, 98320, 98330, 98350, 98370, 98380.
 - Release preparation for 28.0.0: Foundation minimum raised from 28.0.16.0 to 28.0.19.0 (app and test app), same floor as the other feature apps; Runtime Package workflow synced with core (one package per BC major, bc28 and bc29).
 
 ### Fixed

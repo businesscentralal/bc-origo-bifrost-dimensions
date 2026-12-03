@@ -261,6 +261,22 @@ codeunit 98350 "Dim Corr Run Tst ori"
         GlobalLanguage(SavedLanguage);
     end;
 
+    /// <summary>#18: a refused Run answers every problem, including previewToken, and writes nothing.</summary>
+    [Test]
+    procedure Scenario_Issue18_MultipleErrorsWriteNothing()
+    var
+        Reply: JsonObject;
+    begin
+        Initialize(10);
+        Reply := Invoke(Enum::"Message Type ori"::"Dimensions.Correction.Run", '{"selection":[],"changes":[{"code":"XDIMT","action":"replace"}],"previewToken":5}');
+        AssertCollected(Reply, 3);
+        AssertCollectedError(Reply, 0, 'InvalidParameter', 'selection', '[]');
+        AssertCollectedError(Reply, 1, 'InvalidParameter', 'changes[1].action', 'replace');
+        AssertCollectedError(Reply, 2, 'InvalidParameterFormat', 'previewToken', '5');
+        AssertNoCorrectionLogFromThisRun();
+        Cleanup();
+    end;
+
     local procedure Initialize(Threshold: Integer)
     var
         Dimension: Record Dimension;
@@ -479,4 +495,20 @@ codeunit 98350 "Dim Corr Run Tst ori"
         Line.Insert(false);
     end;
 
+    local procedure AssertCollected(Reply: JsonObject; ExpectedCount: Integer)
+    begin
+        Assert.AreEqual('Error', Reply.GetText('status'), 'Refusal: ' + Format(Reply));
+        Assert.AreEqual('MultipleErrors', Reply.GetText('code'), 'Top-level code: ' + Format(Reply));
+        Assert.AreEqual(ExpectedCount, Reply.GetArray('errors').Count(), 'Every problem is reported: ' + Format(Reply));
+    end;
+
+    local procedure AssertCollectedError(Reply: JsonObject; Index: Integer; ExpectedCode: Text; ExpectedParameter: Text; ExpectedReceived: Text)
+    var
+        Entry: JsonObject;
+    begin
+        Entry := Reply.GetArray('errors').GetObject(Index);
+        Assert.AreEqual(ExpectedCode, Entry.GetText('code'), 'Code of error ' + Format(Index) + ': ' + Format(Reply));
+        Assert.AreEqual(ExpectedParameter, Entry.GetText('parameter'), 'Parameter of error ' + Format(Index) + ': ' + Format(Reply));
+        Assert.AreEqual(ExpectedReceived, Entry.GetText('received'), 'Received of error ' + Format(Index) + ': ' + Format(Reply));
+    end;
 }
