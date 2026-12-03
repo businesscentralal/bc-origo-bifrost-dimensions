@@ -56,7 +56,6 @@ codeunit 10076525 "Dim Corr Undo Impl ori" implements "Msg Interface ori", "Msg 
         CorrectionBlockedLbl: Label 'The undo changes dimension %1, which is on the dimension correction blocked list (%2).', Comment = '%1 = dimension code, %2 = bifrost or microsoft; is-IS=Afturköllunin breytir víddinni %1, sem er á læstum lista víddaleiðréttinga (%2).';
         CorrectionBlockedNextLbl: Label 'Remove the dimension from the blocked list with Dimensions.Setup.Set (Bifrost list) or in Microsoft''s Dimension Correction setup, then undo again.', Comment = 'is-IS=Fjarlægðu víddina af læsta listanum með Dimensions.Setup.Set (Bifröst-listi) eða í uppsetningu Microsoft víddaleiðréttinga og afturkallaðu svo aftur.';
         BlockedNextLbl: Label 'Unblock the dimension or value in Business Central (Dimensions page), then undo again.', Comment = 'is-IS=Opnaðu víddina eða gildið í Business Central (síðan Víddir) og afturkallaðu svo aftur.';
-        LineSuffixTok: Label ' Line', Locked = true;
 
     /// <summary>Reports availability for users who may write the correction log.</summary>
     /// <returns>True when the user has the required permission.</returns>
@@ -205,7 +204,7 @@ codeunit 10076525 "Dim Corr Undo Impl ori" implements "Msg Interface ori", "Msg 
             exit(false);
         end;
         repeat
-            TableName := TableNameOf(Line."Table No.");
+            TableName := Registry.NameOf(Line."Table No.");
             RecRef.Open(Line."Table No.");
             if not RecRef.GetBySystemId(Line."Record SystemId") then
                 Conflicts.Add(StrSubstNo(MissingRowLbl, TableName, Line."Key Text"))
@@ -344,25 +343,6 @@ codeunit 10076525 "Dim Corr Undo Impl ori" implements "Msg Interface ori", "Msg 
             end;
         if Rows.Count() > 20 then
             Result += '; ' + StrSubstNo(MoreRowsLbl, Rows.Count() - 20);
-    end;
-
-    /// <summary>The registry name of a logged table; a document line table carries its document's name plus Line.</summary>
-    local procedure TableNameOf(TableNo: Integer): Text
-    var
-        Descriptor: JsonObject;
-        Token: JsonToken;
-        Ordinal: Integer;
-    begin
-        foreach Ordinal in Enum::"Dim. Correction Target ori".Ordinals() do begin
-            Descriptor := Registry.Describe(Enum::"Dim. Correction Target ori".FromInteger(Ordinal));
-            if Descriptor.Get('tableNo', Token) then
-                if Token.AsValue().AsInteger() = TableNo then
-                    exit(Descriptor.GetText('name'));
-            if Descriptor.Get('lineTableNo', Token) then
-                if Token.AsValue().AsInteger() = TableNo then
-                    exit(Descriptor.GetText('name') + LineSuffixTok);
-        end;
-        exit(Format(TableNo));
     end;
 
     local procedure FieldNumber(var RecRef: RecordRef; FieldName: Text): Integer

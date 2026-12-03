@@ -422,7 +422,7 @@ codeunit 10076501 "Dim Corr. Engine ori"
     begin
         TableName := Descriptor.GetText('name');
         if IsLine then
-            TableName += ' Line';
+            TableName := Registry.LineName(TableName);
         KeyValues := KeyObject(RecRef);
         KeyValues.WriteTo(KeyText);
         RowId := TableName + '|' + KeyText;
