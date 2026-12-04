@@ -408,8 +408,8 @@ codeunit 10076494 "Dimensions Find Impl ori" implements "Msg Interface ori", "Ms
 
     local procedure KeyObject(var RecRef: RecordRef) KeyValues: JsonObject
     var
-        KeyRef: KeyRef;
         FieldRef: FieldRef;
+        KeyRef: KeyRef;
         Index: Integer;
         IntegerValue: Integer;
     begin
@@ -455,9 +455,10 @@ codeunit 10076494 "Dimensions Find Impl ori" implements "Msg Interface ori", "Ms
             if SetEntry.Get(SetId, CopyStr(DimensionCodes.Get(Index), 1, MaxStrLen(SetEntry."Dimension Code"))) then begin
                 if UpperCase(SetEntry."Dimension Value Code") <> UpperCase(DimensionValues.Get(Index)) then
                     exit(false);
-            end else
-                if DimensionValues.Get(Index) <> '' then
-                    exit(false);
+                continue;
+            end;
+            if DimensionValues.Get(Index) <> '' then
+                exit(false);
         end;
         exit(true);
     end;
@@ -486,7 +487,6 @@ codeunit 10076494 "Dimensions Find Impl ori" implements "Msg Interface ori", "Ms
     var
         Request: JsonObject;
         Token: JsonToken;
-        Value: Text;
         Target: Enum "Dim. Correction Target ori";
         Array: JsonArray;
     begin

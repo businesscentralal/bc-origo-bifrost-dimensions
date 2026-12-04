@@ -16,3 +16,7 @@ use the message types.
 Foundation discovers this app on **Bifrost Setup** through its application registry. Assign `BIFROST DIM ori`,
 `BIFROST DIMFull ori` or `BIFROST DIMRead ori` alongside the appropriate Foundation role. The object allocation is
 recorded in [.claude/CLAUDE.md](.claude/CLAUDE.md).
+
+### Allowed posting periods
+
+Preview and Run (including background runs) refuse rows whose posting date is outside the inclusive `Allow Posting From` / `Allow Posting To` range in General Ledger Setup. If either bound is set for the current user in User Setup, the user range replaces the company range. An empty bound is open; empty posting dates are unchanged. The refusal names the date, range and setup source. Undo returns `PreconditionFailed` and writes nothing if any logged row is outside the period. Open the period in General Ledger Setup or change the user range in User Setup before retrying, or correct only rows inside the period.
