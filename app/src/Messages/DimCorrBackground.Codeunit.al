@@ -76,6 +76,7 @@ codeunit 10076520 "Dim Corr Background ori"
             MarkFailed(CorrectionNo, StrSubstNo(DocumentRefusedLbl, RefusedDetails));
             exit(false);
         end;
+        LineOffset := 0;
         Rows := Engine.GetRunRows();
         foreach Item in Rows do begin
             Batch.Add(Item);

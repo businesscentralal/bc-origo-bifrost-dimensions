@@ -29,6 +29,7 @@ codeunit 10076525 "Dim Corr Undo Impl ori" implements "Msg Interface ori", "Msg 
         UndoSourceTok: Label 'undo of %1', Comment = '%1 = correction no.', Locked = true;
         DescriptionLbl: Label 'Undoes a dimension correction: restores the old dimension sets and the global and shortcut dimension fields on every logged row, and logs the undo as a new correction.', MaxLength = 250, Comment = 'is-IS=Afturkallar víddaleiðréttingu: setur gömlu víddarsettin og alvíddar- og flýtivíddarsvæðin aftur á allar skráðar línur og skráir afturköllunina sem nýja leiðréttingu.';
         KeywordsLbl: Label 'undo dimension correction, reverse correction, restore dimensions, roll back dimensions, correction log, dimension correction, posted documents, analysis views', Comment = 'is-IS=afturkalla víddaleiðréttingu, bakfæra leiðréttingu, endurheimta víddir, færa víddir til baka, leiðréttingarskrá, víddaleiðrétting, bókuð skjöl, greiningarsýnir';
+        PostingPeriodNotesLbl: Label 'Rows with a non-empty posting date outside the allowed posting period are refused (PostingDateClosed in Preview; PreconditionFailed for Undo). Allow Posting From and Allow Posting To in General Ledger Setup define the inclusive range. If either bound is set for the current user in User Setup, that user range replaces the company range; an empty bound is open. Run recomputes this check, including background runs. Undo refuses the entire correction without writing if any logged row is outside the period. The refusal names the date, range and setup source. Open the period in General Ledger Setup or change the user range in User Setup before retrying, or correct only rows inside the period.', Comment = 'is-IS=Línum með bókunardagsetningu utan leyfilegs bókunartímabils er hafnað (PostingDateClosed í Preview; PreconditionFailed við afturköllun). Leyfa bókun frá og Leyfa bókun til í Uppsetning fjárhags skilgreina tímabilið með báðum endadögum. Ef annað hvort mark er sett fyrir núverandi notanda í Uppsetning notanda kemur tímabil notandans í stað tímabils fyrirtækisins; tómt mark er opið. Run endurmetur þessa athugun, einnig í bakgrunnskeyrslum. Afturköllun hafnar allri leiðréttingunni án breytinga ef einhver skráð lína er utan tímabilsins. Synjunin nefnir dagsetningu, tímabil og uppruna uppsetningar. Opnaðu tímabilið í Uppsetning fjárhags eða breyttu tímabili notandans í Uppsetning notanda áður en þú reynir aftur, eða leiðréttu aðeins línur innan tímabilsins.';
         NotesLbl: Label 'Submit to POST /queues with the correctionNo returned by Dimensions.Correction.Run. Every logged row must still have the logged New Dimension Set ID; a row changed by a later correction or posting blocks the undo and is listed in the refusal. Undo the later correction first, or correct the rows with Dimensions.Correction.Preview and Run. A Failed background correction can be undone; its completed batches are restored. The undo is itself a correction (Source "undo of <no>"), so it can be undone in turn.', Comment = 'is-IS=Sendu á POST /queues með correctionNo úr Dimensions.Correction.Run. Hver skráð lína verður enn að hafa skráða nýja víddarsettið; lína sem síðari leiðrétting eða bókun breytti hindrar afturköllun og er talin upp í synjuninni. Afturkallaðu síðari leiðréttinguna fyrst eða leiðréttu línurnar með Dimensions.Correction.Preview og Run. Hægt er að afturkalla bakgrunnsleiðréttingu sem mistókst; loknar lotur hennar eru endurheimtar. Afturköllunin er sjálf leiðrétting (Source "undo of <nr>") og því má afturkalla hana líka.';
         MissingNoLbl: Label 'correctionNo is missing.', Comment = 'is-IS=correctionNo vantar.';
         MissingNoNextLbl: Label 'Send correctionNo, the number returned by Dimensions.Correction.Run.', Comment = 'is-IS=Sendu correctionNo, númerið úr Dimensions.Correction.Run.';
@@ -48,6 +49,8 @@ codeunit 10076525 "Dim Corr Undo Impl ori" implements "Msg Interface ori", "Msg 
         ChangedLbl: Label '%1 logged rows of correction %2 were changed later and cannot be undone: %3', Comment = '%1 = row count, %2 = correction no., %3 = the rows; is-IS=%1 skráðum línum leiðréttingar %2 var breytt síðar og ekki er hægt að afturkalla þær: %3';
         ChangedRowLbl: Label '%1 %2 (current set %3, logged %4)', Comment = '%1 = table, %2 = key, %3 = current set, %4 = logged new set; is-IS=%1 %2 (núverandi sett %3, skráð %4)';
         MissingRowLbl: Label '%1 %2 (no longer exists)', Comment = '%1 = table, %2 = key; is-IS=%1 %2 (er ekki lengur til)';
+        ClosedPeriodLbl: Label '%1 logged rows of correction %2 are outside the allowed posting period: %3', Comment = '%1 = row count, %2 = correction no., %3 = rows with date and range; is-IS=%1 skráðar línur leiðréttingar %2 eru utan leyfilegs bókunartímabils: %3';
+        ClosedPeriodRowLbl: Label '%1 %2: %3', Comment = '%1 = table, %2 = key, %3 = posting-period refusal; is-IS=%1 %2: %3';
         MoreRowsLbl: Label 'and %1 more', Comment = '%1 = row count; is-IS=og %1 til viðbótar';
         ChangedNextLbl: Label 'Undo the later correction first, or correct the listed rows with Dimensions.Correction.Preview and Dimensions.Correction.Run.', Comment = 'is-IS=Afturkallaðu síðari leiðréttinguna fyrst eða leiðréttu línurnar sem eru taldar upp með Dimensions.Correction.Preview og Dimensions.Correction.Run.';
         BlockedLbl: Label 'The old dimension set uses blocked dimensions: %1', Comment = '%1 = the blocked dimensions; is-IS=Gamla víddarsettið notar læstar víddir: %1';
@@ -191,8 +194,14 @@ codeunit 10076525 "Dim Corr Undo Impl ori" implements "Msg Interface ori", "Msg 
     local procedure CollectRows(var Argument: Record "Message Argument ori"; CorrectionNo: Integer; var RunRows: JsonArray; var ChangedCodes: List of [Text]): Boolean
     var
         Line: Record "Dim. Correction Line ori";
+        Engine: Codeunit "Dim Corr. Engine ori";
         RecRef: RecordRef;
         Conflicts: List of [Text];
+        PeriodConflicts: List of [Text];
+        PeriodMessage: Text;
+        PeriodNextStep: Text;
+        NextStep: Text;
+        Refusal: Text;
         TableName: Text;
         CurrentSetId: Integer;
     begin
@@ -208,6 +217,10 @@ codeunit 10076525 "Dim Corr Undo Impl ori" implements "Msg Interface ori", "Msg 
             if not RecRef.GetBySystemId(Line."Record SystemId") then
                 Conflicts.Add(StrSubstNo(MissingRowLbl, TableName, Line."Key Text"))
             else begin
+                if not Engine.CheckPostingPeriod(RecRef, PostingDateFieldOf(Line."Table No."), PeriodMessage, PeriodNextStep) then begin
+                    PeriodConflicts.Add(StrSubstNo(ClosedPeriodRowLbl, TableName, Line."Key Text", PeriodMessage));
+                    NextStep := PeriodNextStep;
+                end;
                 CurrentSetId := RecRef.Field(FieldNumber(RecRef, 'Dimension Set ID')).Value();
                 if CurrentSetId <> Line."New Dimension Set ID" then
                     Conflicts.Add(StrSubstNo(ChangedRowLbl, TableName, Line."Key Text", CurrentSetId, Line."New Dimension Set ID"))
@@ -218,9 +231,15 @@ codeunit 10076525 "Dim Corr Undo Impl ori" implements "Msg Interface ori", "Msg 
             end;
             RecRef.Close();
         until Line.Next() = 0;
-        if Conflicts.Count() = 0 then
+        if (Conflicts.Count() = 0) and (PeriodConflicts.Count() = 0) then
             exit(true);
-        Argument.RespondWithError(Enum::"Bifrost Error Code ori"::PreconditionFailed, StrSubstNo(ChangedLbl, Conflicts.Count(), CorrectionNo, JoinRows(Conflicts)), CorrectionNoTok, '', '', ChangedNextLbl);
+        if Conflicts.Count() > 0 then begin
+            Refusal := StrSubstNo(ChangedLbl, Conflicts.Count(), CorrectionNo, JoinRows(Conflicts));
+            NextStep := NextStep + ' ' + ChangedNextLbl;
+        end;
+        if PeriodConflicts.Count() > 0 then
+            Refusal := Refusal + ' ' + StrSubstNo(ClosedPeriodLbl, PeriodConflicts.Count(), CorrectionNo, JoinRows(PeriodConflicts));
+        Argument.RespondWithError(Enum::"Bifrost Error Code ori"::PreconditionFailed, Refusal.Trim(), CorrectionNoTok, '', '', NextStep.Trim());
         exit(false);
     end;
 
@@ -324,6 +343,24 @@ codeunit 10076525 "Dim Corr Undo Impl ori" implements "Msg Interface ori", "Msg 
             end;
         if Rows.Count() > 20 then
             Result += '; ' + StrSubstNo(MoreRowsLbl, Rows.Count() - 20);
+    end;
+
+    local procedure PostingDateFieldOf(TableNo: Integer): Text
+    var
+        Descriptor: JsonObject;
+        Token: JsonToken;
+        Ordinal: Integer;
+    begin
+        foreach Ordinal in Enum::"Dim. Correction Target ori".Ordinals() do begin
+            Descriptor := Registry.Describe(Enum::"Dim. Correction Target ori".FromInteger(Ordinal));
+            if Descriptor.Get('tableNo', Token) then
+                if Token.AsValue().AsInteger() = TableNo then
+                    exit(Descriptor.GetText('postingDateField'));
+            if Descriptor.Get('lineTableNo', Token) then
+                if Token.AsValue().AsInteger() = TableNo then
+                    exit(Descriptor.GetText('postingDateField'));
+        end;
+        exit('');
     end;
 
     local procedure FieldNumber(var RecRef: RecordRef; FieldName: Text): Integer
@@ -460,7 +497,7 @@ codeunit 10076525 "Dim Corr Undo Impl ori" implements "Msg Interface ori", "Msg 
         Errors.Add(Contracts.ErrorEntry(Enum::"Bifrost Error Code ori"::MissingParameter, 'correctionNo is missing, or reason is missing while the setup requires it.', 'Send the missing parameter; read requireReason with Dimensions.Setup.Get.'));
         Errors.Add(Contracts.ErrorEntry(Enum::"Bifrost Error Code ori"::InvalidParameterFormat, 'correctionNo is not a positive whole number, or reason is not text.', 'Send correctionNo as a number and reason as text.'));
         Errors.Add(Contracts.ErrorEntry(Enum::"Bifrost Error Code ori"::RecordNotFound, 'The correction does not exist.', 'Use the correctionNo returned by Dimensions.Correction.Run.'));
-        Errors.Add(Contracts.ErrorEntry(Enum::"Bifrost Error Code ori"::PreconditionFailed, 'The correction is Running or already Undone, has no logged rows, a logged row was changed later or no longer exists (the rows are listed), or the old set uses a blocked dimension or value or a dimension on a correction blocked list. Nothing was written.', 'Follow nextStep: wait, undo the later correction first, or correct the rows with Dimensions.Correction.Preview and Run. There is no override for blocked dimensions.'));
+        Errors.Add(Contracts.ErrorEntry(Enum::"Bifrost Error Code ori"::PreconditionFailed, 'The correction is Running or already Undone, has no logged rows, a logged row was changed later or no longer exists (the rows are listed), a logged posting date is outside the allowed posting period, or the old set uses a blocked dimension or value or a dimension on a correction blocked list. Nothing was written.', 'Follow nextStep: open the posting period in General Ledger Setup or change the user range in User Setup, wait, undo the later correction first, or correct the rows with Dimensions.Correction.Preview and Run. There is no override for blocked dimensions.'));
         Errors.Add(Contracts.ErrorEntry(Enum::"Bifrost Error Code ori"::BusinessCentralError, 'A row failed while writing; the message names the table and key. Everything was rolled back and no log entry remains.', 'Fix the named row and try again.'));
         exit(true);
     end;
@@ -531,7 +568,7 @@ codeunit 10076525 "Dim Corr Undo Impl ori" implements "Msg Interface ori", "Msg 
     /// <returns>True.</returns>
     procedure GetNotes(var Notes: Text): Boolean
     begin
-        Notes := NotesLbl;
+        Notes := NotesLbl + ' ' + PostingPeriodNotesLbl;
         exit(true);
     end;
 }

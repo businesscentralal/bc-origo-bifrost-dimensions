@@ -10,6 +10,7 @@ using Origo.Bifrost;
 using Origo.Bifrost.Dimensions;
 using System.TestLibraries.Security.AccessControl;
 using System.TestLibraries.Utilities;
+using System.Security.User;
 
 /// <summary>
 /// Tests Dimensions.Correction.Run: a run after a preview, a stale token, the rollback on a mid-run error, the global and shortcut
@@ -22,6 +23,7 @@ codeunit 98350 "Dim Corr Run Tst ori"
     TestPermissions = Disabled;
     Permissions = tabledata "Cust. Ledger Entry" = RIMD,
                   tabledata "Default Dimension" = RIMD,
+                  tabledata "User Setup" = RIMD,
                   tabledata "G/L Entry" = RIMD,
                   tabledata "Sales Invoice Header" = RIMD,
                   tabledata "Sales Invoice Line" = RIMD,
@@ -414,6 +416,79 @@ codeunit 98350 "Dim Corr Run Tst ori"
     local procedure Issue20Body(): Text
     begin
         exit(StrSubstNo('"selection":[{"documentNo":"%1"}],"changes":[{"code":"%2","action":"set","value":"%3"}]', DocumentTok, DimensionTok, ValueBTok));
+    end;
+
+    /// <summary>#21 AC1: closing the period after Preview prevents Run from writing the row or a correction log.</summary>
+    [Test]
+    procedure Scenario_21_AC01_ClosedPeriodRunWritesNothing()
+    var
+        SavedGL: Record "General Ledger Setup";
+        SavedUser: Record "User Setup";
+        GLEntry: Record "G/L Entry";
+        HadUser: Boolean;
+        EntryNo: Integer;
+        OldSetId: Integer;
+        Reply: JsonObject;
+        Body: Text;
+    begin
+        Initialize(10);
+        SavePeriod(SavedGL, SavedUser, HadUser);
+        SetPeriod(0D, 0D, true);
+        SetPeriod(0D, 0D, false);
+        EntryNo := SeedGLEntryTwo(DocumentTok, ValueATok, '');
+        GLEntry.Get(EntryNo);
+        OldSetId := GLEntry."Dimension Set ID";
+        Body := StrSubstNo('{"selection":[{"target":"G/L Entry","entryNos":[%1]}],"changes":[{"code":"%2","action":"set","value":"%3"}],"reason":"Xperiod test"}', EntryNo, DimensionTok, ValueBTok);
+        Reply := Invoke(Enum::"Message Type ori"::"Dimensions.Correction.Preview", Body);
+        Assert.AreEqual('ok', Reply.GetArray('rows').GetObject(0).GetText('status'), 'Open preview');
+        SetPeriod(20260116D, 0D, false);
+        Reply := Invoke(Enum::"Message Type ori"::"Dimensions.Correction.Run", Body);
+        Assert.AreEqual('PreconditionFailed', Reply.GetText('code'), 'Run recomputes period check');
+        GLEntry.Get(EntryNo);
+        Assert.AreEqual(OldSetId, GLEntry."Dimension Set ID", 'No business write');
+        AssertNoCorrectionLogFromThisRun();
+        RestorePeriod(SavedGL, SavedUser, HadUser);
+        Cleanup();
+    end;
+
+    local procedure SavePeriod(var SavedGL: Record "General Ledger Setup"; var SavedUser: Record "User Setup"; var HadUser: Boolean)
+    begin
+        SavedGL.Get();
+        HadUser := SavedUser.Get(UserId());
+    end;
+
+    local procedure SetPeriod(FromDate: Date; ToDate: Date; UserRange: Boolean)
+    var
+        GLSetup: Record "General Ledger Setup";
+        UserSetup: Record "User Setup";
+    begin
+        if UserRange then begin
+            if not UserSetup.Get(UserId()) then begin
+                UserSetup.Init();
+                UserSetup."User ID" := CopyStr(UserId(), 1, MaxStrLen(UserSetup."User ID"));
+                UserSetup.Insert(false);
+            end;
+            UserSetup."Allow Posting From" := FromDate;
+            UserSetup."Allow Posting To" := ToDate;
+            UserSetup.Modify(false);
+        end else begin
+            GLSetup.Get();
+            GLSetup."Allow Posting From" := FromDate;
+            GLSetup."Allow Posting To" := ToDate;
+            GLSetup.Modify(false);
+        end;
+    end;
+
+    local procedure RestorePeriod(SavedGL: Record "General Ledger Setup"; SavedUser: Record "User Setup"; HadUser: Boolean)
+    var
+        UserSetup: Record "User Setup";
+    begin
+        SetPeriod(SavedGL."Allow Posting From", SavedGL."Allow Posting To", false);
+        if HadUser then
+            SetPeriod(SavedUser."Allow Posting From", SavedUser."Allow Posting To", true)
+        else
+            if UserSetup.Get(UserId()) then
+                UserSetup.Delete(false);
     end;
 
     local procedure Initialize(Threshold: Integer)
