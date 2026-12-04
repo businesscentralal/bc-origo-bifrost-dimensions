@@ -13,6 +13,7 @@ codeunit 10076520 "Dim Corr Background ori"
                   tabledata "Dim. Correction Line ori" = r;
 
     var
+        DocumentRefusedLbl: Label 'A document is refused. Nothing was written. Fix the refused rows, or submit a new request with allowPartial: true. Refused rows: %1', Comment = '%1 = document verdicts; is-IS=Skjali er hafnað. Ekkert var skrifað. Lagaðu línurnar sem var hafnað eða sendu nýja beiðni með allowPartial: true. Línur sem var hafnað: %1';
         StaleLbl: Label 'The rows changed after the correction was queued: the preview token no longer matches. Nothing further was written.', Comment = 'is-IS=Línurnar breyttust eftir að leiðréttingin var sett í bið: forskoðunarlykillinn passar ekki lengur. Engu var skrifað til viðbótar.';
         TooManyLbl: Label 'The selection has more than %1 rows.', Comment = '%1 = rows; is-IS=Valið inniheldur fleiri en %1 línur.';
         BatchFailedLbl: Label 'The background correction stopped in batch %1: %2', Comment = '%1 = batch number, %2 = the error; is-IS=Bakgrunnsleiðréttingin stöðvaðist í lotu %1: %2';
@@ -48,6 +49,8 @@ codeunit 10076520 "Dim Corr Background ori"
         GLEntryCorrected: Boolean;
         LineOffset: Integer;
         BatchNo: Integer;
+        AllowPartial: Boolean;
+        RefusedDetails: Text;
     begin
         if not Correction.Get(CorrectionNo) then
             exit(false);
@@ -55,16 +58,22 @@ codeunit 10076520 "Dim Corr Background ori"
             exit(false);
         if BatchSize < 1 then
             BatchSize := DefaultBatchSize();
-        if not ReadRequest(Correction, Selection, Changes, StoredToken) then begin
+        if not ReadRequest(Correction, Selection, Changes, StoredToken, AllowPartial) then begin
             MarkFailed(CorrectionNo, RequestMissingLbl);
             exit(false);
         end;
+        Engine.SetAllowPartial(AllowPartial);
         if not Engine.Preview(Selection, Changes, 100000, Preview) then begin
             MarkFailed(CorrectionNo, StrSubstNo(TooManyLbl, 100000));
             exit(false);
         end;
         if Preview.GetText('previewToken') <> StoredToken then begin
             MarkFailed(CorrectionNo, StaleLbl);
+            exit(false);
+        end;
+        if Preview.GetBoolean('documentRefused') then begin
+            Preview.GetArray('documents').WriteTo(RefusedDetails);
+            MarkFailed(CorrectionNo, StrSubstNo(DocumentRefusedLbl, RefusedDetails));
             exit(false);
         end;
         LineOffset := 0;
@@ -133,7 +142,7 @@ codeunit 10076520 "Dim Corr Background ori"
         exit(true);
     end;
 
-    local procedure ReadRequest(var Correction: Record "Dimension Correction ori"; var Selection: JsonArray; var Changes: JsonArray; var Token: Text): Boolean
+    local procedure ReadRequest(var Correction: Record "Dimension Correction ori"; var Selection: JsonArray; var Changes: JsonArray; var Token: Text; var AllowPartial: Boolean): Boolean
     var
         Request: JsonObject;
         Value: JsonToken;
@@ -151,6 +160,8 @@ codeunit 10076520 "Dim Corr Background ori"
         if not Request.Get('changes', Value) then
             exit(false);
         Changes := Value.AsArray();
+        if Request.Contains('allowPartial') then
+            AllowPartial := Request.GetBoolean('allowPartial');
         Token := Request.GetText('previewToken');
         exit(true);
     end;
