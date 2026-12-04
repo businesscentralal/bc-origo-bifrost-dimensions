@@ -623,6 +623,23 @@ codeunit 98370 "Dim Corr Background Tst ori"
         exit('{"selection":[{"target":"G/L Entry","entryNos":[%1,%2,%3]}],"changes":[{"code":"XDIMT","action":"set","value":"XVB"}],"reason":"background"}');
     end;
 
+    /// <summary>#18: Get answers every wrong filter at once, with the ISO date suggestion.</summary>
+    [Test]
+    procedure Scenario_Issue18_GetCollectsEveryFilterError()
+    var
+        Reply: JsonObject;
+    begin
+        Initialize(2);
+        Reply := Invoke(Enum::"Message Type ori"::"Dimensions.Correction.Get", '{"maxRows":0,"from":"26.09.2026","status":5}');
+        Assert.AreEqual('MultipleErrors', Reply.GetText('code'), Format(Reply));
+        Assert.AreEqual(3, Reply.GetArray('errors').Count(), Format(Reply));
+        Assert.AreEqual('maxRows', Reply.GetArray('errors').GetObject(0).GetText('parameter'), Format(Reply));
+        Assert.AreEqual('status', Reply.GetArray('errors').GetObject(1).GetText('parameter'), Format(Reply));
+        Assert.AreEqual('from', Reply.GetArray('errors').GetObject(2).GetText('parameter'), Format(Reply));
+        Assert.AreEqual('26.09.2026', Reply.GetArray('errors').GetObject(2).GetText('received'), Format(Reply));
+        Assert.IsTrue(StrPos(Format(Reply), '2026-09-26') > 0, 'ISO suggestion: ' + Format(Reply));
+    end;
+
     local procedure Initialize(Threshold: Integer)
     var
         Dimension: Record Dimension;

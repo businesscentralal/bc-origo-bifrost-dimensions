@@ -29,7 +29,15 @@ codeunit 10076500 "Dim Corr Preview Impl ori" implements "Msg Interface ori", "M
         SelectionNextLbl: Label 'Send selection as an array of {target, entryNos} and/or {documentNo, target}.', Comment = 'is-IS=Sendu selection sem fylki af {target, entryNos} og/eða {documentNo, target}.';
         SelectionItemLbl: Label 'Each selection item needs target with entryNos, or documentNo; target must be a supported table.', Comment = 'is-IS=Hvert val þarf target með entryNos, eða documentNo; target verður að vera studd tafla.';
         SelectionItemNextLbl: Label 'Send {target, entryNos} or {documentNo, target}, using the registry names from Dimensions.Entries.Find.', Comment = 'is-IS=Sendu {target, entryNos} eða {documentNo, target} með heitum úr skránni í Dimensions.Entries.Find.';
-        TargetUnknownLbl: Label 'The target is not a supported table. Valid targets: %1.', Comment = '%1 = comma separated registry names; is-IS=Markmiðið er ekki studd tafla. Gild markmið: %1.';
+        MaxRowsExpectedLbl: Label 'a whole number from 1 to 100000', Comment = 'is-IS=heiltala frá 1 til 100000';
+        TextExpectedLbl: Label 'text', Comment = 'is-IS=texti';
+        ArrayExpectedLbl: Label 'an array', Comment = 'is-IS=fylki';
+        ObjectExpectedLbl: Label 'an object', Comment = 'is-IS=hlutur';
+        SelectionExpectedLbl: Label '{target, entryNos} or {documentNo, target}', Comment = 'is-IS={target, entryNos} eða {documentNo, target}';
+        ChangeExpectedLbl: Label '{code, action: "set"|"remove", value}', Comment = 'is-IS={code, action: "set"|"remove", value}';
+        DimensionCodeExpectedLbl: Label 'a dimension code', Comment = 'is-IS=víddarkóði';
+        ActionExpectedLbl: Label '"set" or "remove"', Comment = 'is-IS="set" eða "remove"';
+        ValueExpectedLbl: Label 'a dimension value code', Comment = 'is-IS=víddargildiskóði';
         ChangesMissingLbl: Label 'changes is missing.', Comment = 'is-IS=changes vantar.';
         ChangesNextLbl: Label 'Send changes as an array of {code, action: "set"|"remove", value}.', Comment = 'is-IS=Sendu changes sem fylki af {code, action: "set"|"remove", value}.';
         ChangeItemLbl: Label 'Each change needs code, action "set" or "remove", and a value when the action is set.', Comment = 'is-IS=Hver breyting þarf code, action "set" eða "remove", og value ef action er set.';
@@ -92,11 +100,11 @@ codeunit 10076500 "Dim Corr Preview Impl ori" implements "Msg Interface ori", "M
     /// <param name="Argument">Request and response envelope.</param>
     procedure Execute(var Argument: Record "Message Argument ori")
     var
+        Check: Codeunit "Dim Request Check ori";
         Response: JsonObject;
     begin
-        if not ReadMaxRowsParameter(Argument) then
-            exit;
-        if not ReadRequest(Argument) then
+        ReadAll(Argument, true);
+        if not Check.Finish(Argument) then
             exit;
         Engine.SetAllowPartial(AllowPartial);
         if not Engine.Preview(Selection, Changes, MaxRows, Response) then begin
@@ -108,8 +116,9 @@ codeunit 10076500 "Dim Corr Preview Impl ori" implements "Msg Interface ori", "M
         Argument."Content Type" := Argument.GetContentTypeJson();
     end;
 
-    local procedure ReadMaxRowsParameter(var Argument: Record "Message Argument ori"): Boolean
+    local procedure ReadMaxRowsParameter(var Argument: Record "Message Argument ori")
     var
+        Check: Codeunit "Dim Request Check ori";
         Request: JsonObject;
         Token: JsonToken;
     begin
@@ -117,10 +126,9 @@ codeunit 10076500 "Dim Corr Preview Impl ori" implements "Msg Interface ori", "M
         Request := Argument.GetRequestJson();
         if Request.Get('maxRows', Token) then
             if not ReadMaxRows(Token) then begin
-                Argument.RespondWithError(Enum::"Bifrost Error Code ori"::InvalidParameter, MaxRowsLbl, 'maxRows', '', '', MaxRowsNextLbl);
-                exit(false);
+                MaxRows := 5000;
+                Argument.AddError(Enum::"Bifrost Error Code ori"::InvalidParameter, MaxRowsLbl, 'maxRows', Check.Received(Token), MaxRowsExpectedLbl, MaxRowsNextLbl);
             end;
-        exit(true);
     end;
 
     /// <summary>Returns what ReadRequest parsed, so Dimensions.Correction.Run reads the same request the same way.</summary>
@@ -141,68 +149,76 @@ codeunit 10076500 "Dim Corr Preview Impl ori" implements "Msg Interface ori", "M
         exit(AllowPartial);
     end;
 
-    /// <summary>Validates the request parameters shared by Preview and Run; answers the typed error itself.</summary>
+    /// <summary>Validates the request parameters shared by Preview and Run; answers every problem at once.</summary>
     /// <param name="Argument">Request and response envelope.</param>
     /// <returns>True when selection, changes and reason are valid.</returns>
     procedure ReadRequest(var Argument: Record "Message Argument ori"): Boolean
     var
+        Check: Codeunit "Dim Request Check ori";
+    begin
+        ReadAll(Argument, false);
+        exit(Check.Finish(Argument));
+    end;
+
+    /// <summary>Collects every problem of the shared request parameters in the error collection of the argument, without answering.</summary>
+    /// <param name="Argument">Request and response envelope.</param>
+    procedure CollectRequest(var Argument: Record "Message Argument ori")
+    begin
+        ReadAll(Argument, false);
+    end;
+
+    local procedure ReadAll(var Argument: Record "Message Argument ori"; WithMaxRows: Boolean)
+    var
         Setup: Record "Dimension Corr. Setup ori";
+        Check: Codeunit "Dim Request Check ori";
         Request: JsonObject;
         Token: JsonToken;
         Reason: Text;
         Serialized: Text;
+        ReasonIsValid: Boolean;
     begin
         AllowPartial := false;
         Request := Argument.GetRequestJson();
         if Request.Get('allowPartial', Token) then begin
-            if not Token.IsValue() then begin
-                Argument.RespondWithError(Enum::"Bifrost Error Code ori"::InvalidParameterFormat, StrSubstNo(FormatLbl, 'allowPartial'), 'allowPartial', '', '', FormatNextLbl);
-                exit(false);
-            end;
             Token.WriteTo(Serialized);
-            if not (Serialized in ['true', 'false']) then begin
-                Argument.RespondWithError(Enum::"Bifrost Error Code ori"::InvalidParameterFormat, StrSubstNo(FormatLbl, 'allowPartial'), 'allowPartial', '', '', FormatNextLbl);
-                exit(false);
-            end;
-            AllowPartial := Token.AsValue().AsBoolean();
+            if not (Serialized in ['true', 'false']) then
+                Argument.AddError(Enum::"Bifrost Error Code ori"::InvalidParameterFormat, StrSubstNo(FormatLbl, 'allowPartial'), 'allowPartial', Check.Received(Token), 'true | false', FormatNextLbl)
+            else
+                AllowPartial := Token.AsValue().AsBoolean();
         end;
-        if not Request.Get('selection', Token) then begin
-            Argument.RespondWithError(Enum::"Bifrost Error Code ori"::MissingParameter, SelectionMissingLbl, 'selection', '', '', SelectionNextLbl);
-            exit(false);
-        end;
-        if not Token.IsArray() then begin
-            Argument.RespondWithError(Enum::"Bifrost Error Code ori"::InvalidParameterFormat, StrSubstNo(FormatLbl, 'selection'), 'selection', '', '', FormatNextLbl);
-            exit(false);
-        end;
-        if not ReadSelection(Argument, Token.AsArray()) then
-            exit(false);
-        if not Request.Get('changes', Token) then begin
-            Argument.RespondWithError(Enum::"Bifrost Error Code ori"::MissingParameter, ChangesMissingLbl, 'changes', '', '', ChangesNextLbl);
-            exit(false);
-        end;
-        if not Token.IsArray() then begin
-            Argument.RespondWithError(Enum::"Bifrost Error Code ori"::InvalidParameterFormat, StrSubstNo(FormatLbl, 'changes'), 'changes', '', '', FormatNextLbl);
-            exit(false);
-        end;
-        if not ReadChanges(Argument, Token.AsArray()) then
-            exit(false);
+        if not Request.Get('selection', Token) then
+            Argument.AddError(Enum::"Bifrost Error Code ori"::MissingParameter, SelectionMissingLbl, 'selection', '', ArrayExpectedLbl, SelectionNextLbl)
+        else
+            if not Token.IsArray() then
+                Argument.AddError(Enum::"Bifrost Error Code ori"::InvalidParameterFormat, StrSubstNo(FormatLbl, 'selection'), 'selection', Check.Received(Token), ArrayExpectedLbl, FormatNextLbl)
+            else
+                ReadSelection(Argument, Token.AsArray());
+        if not Request.Get('changes', Token) then
+            Argument.AddError(Enum::"Bifrost Error Code ori"::MissingParameter, ChangesMissingLbl, 'changes', '', ArrayExpectedLbl, ChangesNextLbl)
+        else
+            if not Token.IsArray() then
+                Argument.AddError(Enum::"Bifrost Error Code ori"::InvalidParameterFormat, StrSubstNo(FormatLbl, 'changes'), 'changes', Check.Received(Token), ArrayExpectedLbl, FormatNextLbl)
+            else
+                ReadChanges(Argument, Token.AsArray());
+        ReasonIsValid := true;
         if Request.Get('reason', Token) then
             if not ReadString(Token, Reason) then begin
-                Argument.RespondWithError(Enum::"Bifrost Error Code ori"::InvalidParameterFormat, StrSubstNo(FormatLbl, 'reason'), 'reason', '', '', FormatNextLbl);
-                exit(false);
+                ReasonIsValid := false;
+                Reason := '';
+                Argument.AddError(Enum::"Bifrost Error Code ori"::InvalidParameterFormat, StrSubstNo(FormatLbl, 'reason'), 'reason', Check.Received(Token), TextExpectedLbl, FormatNextLbl);
             end;
         ReasonText := Reason;
         Setup.ReadIsolation := IsolationLevel::ReadCommitted;
         Setup.GetOrDefault();
-        if Setup."Require Reason" and (DelChr(Reason, '<>', ' ') = '') then begin
-            Argument.RespondWithError(Enum::"Bifrost Error Code ori"::MissingParameter, ReasonMissingLbl, 'reason', '', '', ReasonNextLbl);
-            exit(false);
-        end;
-        exit(true);
+        if ReasonIsValid and Setup."Require Reason" and (DelChr(Reason, '<>', ' ') = '') then
+            Argument.AddError(Enum::"Bifrost Error Code ori"::MissingParameter, ReasonMissingLbl, 'reason', '', TextExpectedLbl, ReasonNextLbl);
+        if WithMaxRows then
+            ReadMaxRowsParameter(Argument);
     end;
 
-    local procedure ReadSelection(var Argument: Record "Message Argument ori"; Items: JsonArray): Boolean
+    local procedure ReadSelection(var Argument: Record "Message Argument ori"; Items: JsonArray)
     var
+        Check: Codeunit "Dim Request Check ori";
         Item: JsonToken;
         Entry: JsonObject;
         Token: JsonToken;
@@ -214,69 +230,85 @@ codeunit 10076500 "Dim Corr Preview Impl ori" implements "Msg Interface ori", "M
         KeyItem: JsonToken;
         NormalizedKeys: JsonArray;
         Serialized: Text;
+        Index: Integer;
+        KeyIndex: Integer;
+        Path: Text;
+        ItemIsValid: Boolean;
+        SelectionPathLbl: Label 'selection[%1]', Locked = true;
+        SelectionEntryPathLbl: Label '%1.entryNos[%2]', Locked = true;
     begin
         if Items.Count() = 0 then begin
-            Argument.RespondWithError(Enum::"Bifrost Error Code ori"::InvalidParameter, SelectionItemLbl, 'selection', '', '', SelectionItemNextLbl);
-            exit(false);
+            Argument.AddError(Enum::"Bifrost Error Code ori"::InvalidParameter, SelectionItemLbl, 'selection', '[]', SelectionExpectedLbl, SelectionItemNextLbl);
+            exit;
         end;
         foreach Item in Items do begin
+            Index += 1;
+            Path := StrSubstNo(SelectionPathLbl, Index);
             Clear(Normalized);
             Clear(NormalizedKeys);
             TargetName := '';
             DocumentNo := '';
-            if not Item.IsObject() then begin
-                Argument.RespondWithError(Enum::"Bifrost Error Code ori"::InvalidParameterFormat, StrSubstNo(FormatLbl, 'selection'), 'selection', '', '', FormatNextLbl);
-                exit(false);
-            end;
-            Entry := Item.AsObject();
-            if Entry.Get('target', Token) then
-                if not ReadString(Token, TargetName) then begin
-                    Argument.RespondWithError(Enum::"Bifrost Error Code ori"::InvalidParameterFormat, StrSubstNo(FormatLbl, 'selection.target'), 'selection', '', '', FormatNextLbl);
-                    exit(false);
-                end;
-            if Entry.Get('documentNo', Token) then
-                if not ReadString(Token, DocumentNo) then begin
-                    Argument.RespondWithError(Enum::"Bifrost Error Code ori"::InvalidParameterFormat, StrSubstNo(FormatLbl, 'selection.documentNo'), 'selection', '', '', FormatNextLbl);
-                    exit(false);
-                end;
-            if TargetName <> '' then
-                if not Registry.FindTarget(TargetName, Target) then begin
-                    Argument.RespondWithError(Enum::"Bifrost Error Code ori"::InvalidParameter, StrSubstNo(TargetUnknownLbl, Registry.ValidNames()), 'selection', '', '', SelectionItemNextLbl);
-                    exit(false);
-                end;
-            if TargetName <> '' then
-                Normalized.Add('target', TargetName);
-            if DocumentNo <> '' then
-                Normalized.Add('documentNo', DocumentNo);
-            if Entry.Get('entryNos', Keys) then begin
-                if (not Keys.IsArray()) or (TargetName = '') or (Keys.AsArray().Count() = 0) then begin
-                    Argument.RespondWithError(Enum::"Bifrost Error Code ori"::InvalidParameter, SelectionItemLbl, 'selection', '', '', SelectionItemNextLbl);
-                    exit(false);
-                end;
-                foreach KeyItem in Keys.AsArray() do begin
-                    if (not KeyItem.IsValue()) or KeyItem.AsValue().IsNull() then begin
-                        Argument.RespondWithError(Enum::"Bifrost Error Code ori"::InvalidParameter, SelectionItemLbl, 'selection', '', '', SelectionItemNextLbl);
-                        exit(false);
+            ItemIsValid := true;
+            if not Item.IsObject() then
+                Argument.AddError(Enum::"Bifrost Error Code ori"::InvalidParameterFormat, StrSubstNo(FormatLbl, Path), Path, Check.Received(Item), ObjectExpectedLbl, FormatNextLbl)
+            else begin
+                Entry := Item.AsObject();
+                if Entry.Get('target', Token) then
+                    if not ReadString(Token, TargetName) then begin
+                        ItemIsValid := false;
+                        TargetName := '';
+                        Argument.AddError(Enum::"Bifrost Error Code ori"::InvalidParameterFormat, StrSubstNo(FormatLbl, Path + '.target'), Path + '.target', Check.Received(Token), TextExpectedLbl, FormatNextLbl);
                     end;
-                    KeyItem.WriteTo(Serialized);
-                    if CopyStr(Serialized, 1, 1) = '"' then
-                        NormalizedKeys.Add(KeyItem.AsValue().AsText())
-                    else
-                        NormalizedKeys.Add(Serialized);
-                end;
-                Normalized.Add('entryNos', NormalizedKeys);
-            end else
-                if DocumentNo = '' then begin
-                    Argument.RespondWithError(Enum::"Bifrost Error Code ori"::InvalidParameter, SelectionItemLbl, 'selection', '', '', SelectionItemNextLbl);
-                    exit(false);
-                end;
-            Selection.Add(Normalized);
+                if Entry.Get('documentNo', Token) then
+                    if not ReadString(Token, DocumentNo) then begin
+                        ItemIsValid := false;
+                        DocumentNo := '';
+                        Argument.AddError(Enum::"Bifrost Error Code ori"::InvalidParameterFormat, StrSubstNo(FormatLbl, Path + '.documentNo'), Path + '.documentNo', Check.Received(Token), TextExpectedLbl, FormatNextLbl);
+                    end;
+                if TargetName <> '' then
+                    if not Registry.FindTarget(TargetName, Target) then begin
+                        ItemIsValid := false;
+                        Check.AddUnknownTarget(Argument, Path + '.target', TargetName);
+                    end;
+                if TargetName <> '' then
+                    Normalized.Add('target', TargetName);
+                if DocumentNo <> '' then
+                    Normalized.Add('documentNo', DocumentNo);
+                if Entry.Get('entryNos', Keys) then begin
+                    if (not Keys.IsArray()) or (TargetName = '') or (Keys.AsArray().Count() = 0) then begin
+                        ItemIsValid := false;
+                        Argument.AddError(Enum::"Bifrost Error Code ori"::InvalidParameter, SelectionItemLbl, Path + '.entryNos', Check.Received(Keys), SelectionExpectedLbl, SelectionItemNextLbl);
+                    end else begin
+                        KeyIndex := 0;
+                        foreach KeyItem in Keys.AsArray() do begin
+                            KeyIndex += 1;
+                            if (not KeyItem.IsValue()) or KeyItem.AsValue().IsNull() then begin
+                                ItemIsValid := false;
+                                Argument.AddError(Enum::"Bifrost Error Code ori"::InvalidParameter, SelectionItemLbl, StrSubstNo(SelectionEntryPathLbl, Path, KeyIndex), Check.Received(KeyItem), SelectionExpectedLbl, SelectionItemNextLbl);
+                            end else begin
+                                KeyItem.WriteTo(Serialized);
+                                if CopyStr(Serialized, 1, 1) = '"' then
+                                    NormalizedKeys.Add(KeyItem.AsValue().AsText())
+                                else
+                                    NormalizedKeys.Add(Serialized);
+                            end;
+                        end;
+                        Normalized.Add('entryNos', NormalizedKeys);
+                    end;
+                end else
+                    if (DocumentNo = '') and ItemIsValid then begin
+                        ItemIsValid := false;
+                        Argument.AddError(Enum::"Bifrost Error Code ori"::InvalidParameter, SelectionItemLbl, Path, Check.Received(Item), SelectionExpectedLbl, SelectionItemNextLbl);
+                    end;
+                if ItemIsValid then
+                    Selection.Add(Normalized);
+            end;
         end;
-        exit(true);
     end;
 
-    local procedure ReadChanges(var Argument: Record "Message Argument ori"; Items: JsonArray): Boolean
+    local procedure ReadChanges(var Argument: Record "Message Argument ori"; Items: JsonArray)
     var
+        Check: Codeunit "Dim Request Check ori";
         Item: JsonToken;
         Entry: JsonObject;
         Token: JsonToken;
@@ -284,39 +316,66 @@ codeunit 10076500 "Dim Corr Preview Impl ori" implements "Msg Interface ori", "M
         CodeText: Text;
         ActionText: Text;
         ValueText: Text;
+        Index: Integer;
+        Path: Text;
+        ItemIsValid: Boolean;
+        ChangePathLbl: Label 'changes[%1]', Locked = true;
     begin
         if Items.Count() = 0 then begin
-            Argument.RespondWithError(Enum::"Bifrost Error Code ori"::InvalidParameter, ChangeItemLbl, 'changes', '', '', ChangeItemNextLbl);
-            exit(false);
+            Argument.AddError(Enum::"Bifrost Error Code ori"::InvalidParameter, ChangeItemLbl, 'changes', '[]', ChangeExpectedLbl, ChangeItemNextLbl);
+            exit;
         end;
         foreach Item in Items do begin
+            Index += 1;
+            Path := StrSubstNo(ChangePathLbl, Index);
             Clear(Normalized);
+            CodeText := '';
+            ActionText := '';
             ValueText := '';
-            if not Item.IsObject() then begin
-                Argument.RespondWithError(Enum::"Bifrost Error Code ori"::InvalidParameterFormat, StrSubstNo(FormatLbl, 'changes'), 'changes', '', '', FormatNextLbl);
-                exit(false);
-            end;
-            Entry := Item.AsObject();
-            if not (Entry.Get('code', Token) and ReadString(Token, CodeText) and Entry.Get('action', Token) and ReadString(Token, ActionText)) then begin
-                Argument.RespondWithError(Enum::"Bifrost Error Code ori"::InvalidParameter, ChangeItemLbl, 'changes', '', '', ChangeItemNextLbl);
-                exit(false);
-            end;
-            ActionText := LowerCase(ActionText);
-            if Entry.Get('value', Token) then
-                if not ReadString(Token, ValueText) then begin
-                    Argument.RespondWithError(Enum::"Bifrost Error Code ori"::InvalidParameterFormat, StrSubstNo(FormatLbl, 'changes.value'), 'changes', '', '', FormatNextLbl);
-                    exit(false);
+            ItemIsValid := true;
+            if not Item.IsObject() then
+                Argument.AddError(Enum::"Bifrost Error Code ori"::InvalidParameterFormat, StrSubstNo(FormatLbl, Path), Path, Check.Received(Item), ObjectExpectedLbl, FormatNextLbl)
+            else begin
+                Entry := Item.AsObject();
+                if not (Entry.Get('code', Token) and ReadString(Token, CodeText) and (CodeText <> '')) then begin
+                    ItemIsValid := false;
+                    if not Entry.Get('code', Token) then
+                        Argument.AddError(Enum::"Bifrost Error Code ori"::InvalidParameter, ChangeItemLbl, Path + '.code', '', DimensionCodeExpectedLbl, ChangeItemNextLbl)
+                    else
+                        Argument.AddError(Enum::"Bifrost Error Code ori"::InvalidParameter, ChangeItemLbl, Path + '.code', Check.Received(Token), DimensionCodeExpectedLbl, ChangeItemNextLbl);
                 end;
-            if (CodeText = '') or not (ActionText in ['set', 'remove']) or ((ActionText = 'set') and (ValueText = '')) then begin
-                Argument.RespondWithError(Enum::"Bifrost Error Code ori"::InvalidParameter, ChangeItemLbl, 'changes', '', '', ChangeItemNextLbl);
-                exit(false);
+                if not (Entry.Get('action', Token) and ReadString(Token, ActionText)) then begin
+                    ItemIsValid := false;
+                    ActionText := '';
+                    if not Entry.Get('action', Token) then
+                        Argument.AddError(Enum::"Bifrost Error Code ori"::InvalidParameter, ChangeItemLbl, Path + '.action', '', ActionExpectedLbl, ChangeItemNextLbl)
+                    else
+                        Argument.AddError(Enum::"Bifrost Error Code ori"::InvalidParameter, ChangeItemLbl, Path + '.action', Check.Received(Token), ActionExpectedLbl, ChangeItemNextLbl);
+                end else begin
+                    if not (LowerCase(ActionText) in ['set', 'remove']) then begin
+                        ItemIsValid := false;
+                        Argument.AddError(Enum::"Bifrost Error Code ori"::InvalidParameter, ChangeItemLbl, Path + '.action', CopyStr(ActionText, 1, 250), ActionExpectedLbl, ChangeItemNextLbl);
+                    end;
+                    ActionText := LowerCase(ActionText);
+                end;
+                if Entry.Get('value', Token) then
+                    if not ReadString(Token, ValueText) then begin
+                        ItemIsValid := false;
+                        ValueText := '';
+                        Argument.AddError(Enum::"Bifrost Error Code ori"::InvalidParameterFormat, StrSubstNo(FormatLbl, Path + '.value'), Path + '.value', Check.Received(Token), TextExpectedLbl, FormatNextLbl);
+                    end;
+                if (ActionText = 'set') and (ValueText = '') and ItemIsValid then begin
+                    ItemIsValid := false;
+                    Argument.AddError(Enum::"Bifrost Error Code ori"::InvalidParameter, ChangeItemLbl, Path + '.value', '', ValueExpectedLbl, ChangeItemNextLbl);
+                end;
+                if ItemIsValid then begin
+                    Normalized.Add('code', CodeText);
+                    Normalized.Add('action', ActionText);
+                    Normalized.Add('value', ValueText);
+                    Changes.Add(Normalized);
+                end;
             end;
-            Normalized.Add('code', CodeText);
-            Normalized.Add('action', ActionText);
-            Normalized.Add('value', ValueText);
-            Changes.Add(Normalized);
         end;
-        exit(true);
     end;
 
     local procedure ReadMaxRows(Token: JsonToken): Boolean
@@ -439,6 +498,7 @@ codeunit 10076500 "Dim Corr Preview Impl ori" implements "Msg Interface ori", "M
         Errors.Add(Contracts.ErrorEntry(Enum::"Bifrost Error Code ori"::MissingParameter, 'selection or changes is missing, or reason is missing while the setup requires it.', 'Send the missing parameter; read requireReason with Dimensions.Setup.Get.'));
         Errors.Add(Contracts.ErrorEntry(Enum::"Bifrost Error Code ori"::InvalidParameter, 'Unknown target, a selection item or change without the needed fields, an unknown action, maxRows outside 1-100000, or more rows than maxRows (nextStep "narrow the selection").', 'Follow the parameters chapter; nothing was corrected.'));
         Errors.Add(Contracts.ErrorEntry(Enum::"Bifrost Error Code ori"::InvalidParameterFormat, 'A parameter has the wrong type.', FormatNextLbl));
+        Errors.Add(Contracts.ErrorEntry(Enum::"Bifrost Error Code ori"::MultipleErrors, 'Two or more request values are wrong. Every problem is listed in errors[] with its parameter path (for example changes[1].action), the value received and what was expected.', 'Fix every listed parameter and send the request again.'));
         exit(true);
     end;
 

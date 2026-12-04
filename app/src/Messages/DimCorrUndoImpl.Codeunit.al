@@ -31,6 +31,8 @@ codeunit 10076525 "Dim Corr Undo Impl ori" implements "Msg Interface ori", "Msg 
         KeywordsLbl: Label 'undo dimension correction, reverse correction, restore dimensions, roll back dimensions, correction log, dimension correction, posted documents, analysis views', Comment = 'is-IS=afturkalla víddaleiðréttingu, bakfæra leiðréttingu, endurheimta víddir, færa víddir til baka, leiðréttingarskrá, víddaleiðrétting, bókuð skjöl, greiningarsýnir';
         PostingPeriodNotesLbl: Label 'Rows with a non-empty posting date outside the allowed posting period are refused (PostingDateClosed in Preview; PreconditionFailed for Undo). Allow Posting From and Allow Posting To in General Ledger Setup define the inclusive range. If either bound is set for the current user in User Setup, that user range replaces the company range; an empty bound is open. Run recomputes this check, including background runs. Undo refuses the entire correction without writing if any logged row is outside the period. The refusal names the date, range and setup source. Open the period in General Ledger Setup or change the user range in User Setup before retrying, or correct only rows inside the period.', Comment = 'is-IS=Línum með bókunardagsetningu utan leyfilegs bókunartímabils er hafnað (PostingDateClosed í Preview; PreconditionFailed við afturköllun). Leyfa bókun frá og Leyfa bókun til í Uppsetning fjárhags skilgreina tímabilið með báðum endadögum. Ef annað hvort mark er sett fyrir núverandi notanda í Uppsetning notanda kemur tímabil notandans í stað tímabils fyrirtækisins; tómt mark er opið. Run endurmetur þessa athugun, einnig í bakgrunnskeyrslum. Afturköllun hafnar allri leiðréttingunni án breytinga ef einhver skráð lína er utan tímabilsins. Synjunin nefnir dagsetningu, tímabil og uppruna uppsetningar. Opnaðu tímabilið í Uppsetning fjárhags eða breyttu tímabili notandans í Uppsetning notanda áður en þú reynir aftur, eða leiðréttu aðeins línur innan tímabilsins.';
         NotesLbl: Label 'Submit to POST /queues with the correctionNo returned by Dimensions.Correction.Run. Every logged row must still have the logged New Dimension Set ID; a row changed by a later correction or posting blocks the undo and is listed in the refusal. Undo the later correction first, or correct the rows with Dimensions.Correction.Preview and Run. A Failed background correction can be undone; its completed batches are restored. The undo is itself a correction (Source "undo of <no>"), so it can be undone in turn.', Comment = 'is-IS=Sendu á POST /queues með correctionNo úr Dimensions.Correction.Run. Hver skráð lína verður enn að hafa skráða nýja víddarsettið; lína sem síðari leiðrétting eða bókun breytti hindrar afturköllun og er talin upp í synjuninni. Afturkallaðu síðari leiðréttinguna fyrst eða leiðréttu línurnar með Dimensions.Correction.Preview og Run. Hægt er að afturkalla bakgrunnsleiðréttingu sem mistókst; loknar lotur hennar eru endurheimtar. Afturköllunin er sjálf leiðrétting (Source "undo of <nr>") og því má afturkalla hana líka.';
+        NoExpectedLbl: Label 'a positive whole number', Comment = 'is-IS=jákvæð heiltala';
+        TextExpectedLbl: Label 'text', Comment = 'is-IS=texti';
         MissingNoLbl: Label 'correctionNo is missing.', Comment = 'is-IS=correctionNo vantar.';
         MissingNoNextLbl: Label 'Send correctionNo, the number returned by Dimensions.Correction.Run.', Comment = 'is-IS=Sendu correctionNo, númerið úr Dimensions.Correction.Run.';
         NoFormatLbl: Label 'correctionNo must be a positive whole number.', Comment = 'is-IS=correctionNo verður að vera jákvæð heiltala.';
@@ -148,30 +150,29 @@ codeunit 10076525 "Dim Corr Undo Impl ori" implements "Msg Interface ori", "Msg 
     local procedure ReadRequest(var Argument: Record "Message Argument ori"; var CorrectionNo: Integer; var Reason: Text): Boolean
     var
         Setup: Record "Dimension Corr. Setup ori";
+        Check: Codeunit "Dim Request Check ori";
         Request: JsonObject;
         Token: JsonToken;
+        ReasonIsValid: Boolean;
     begin
         Request := Argument.GetRequestJson();
-        if not Request.Get(CorrectionNoTok, Token) then begin
-            Argument.RespondWithError(Enum::"Bifrost Error Code ori"::MissingParameter, MissingNoLbl, CorrectionNoTok, '', '', MissingNoNextLbl);
-            exit(false);
-        end;
-        if not ReadPositiveInteger(Token, CorrectionNo) then begin
-            Argument.RespondWithError(Enum::"Bifrost Error Code ori"::InvalidParameterFormat, NoFormatLbl, CorrectionNoTok, '', '', MissingNoNextLbl);
-            exit(false);
-        end;
+        if not Request.Get(CorrectionNoTok, Token) then
+            Argument.AddError(Enum::"Bifrost Error Code ori"::MissingParameter, MissingNoLbl, CorrectionNoTok, '', NoExpectedLbl, MissingNoNextLbl)
+        else
+            if not ReadPositiveInteger(Token, CorrectionNo) then
+                Argument.AddError(Enum::"Bifrost Error Code ori"::InvalidParameterFormat, NoFormatLbl, CorrectionNoTok, Check.Received(Token), NoExpectedLbl, MissingNoNextLbl);
+        ReasonIsValid := true;
         if Request.Get(ReasonTok, Token) then
             if not ReadString(Token, Reason) then begin
-                Argument.RespondWithError(Enum::"Bifrost Error Code ori"::InvalidParameterFormat, ReasonFormatLbl, ReasonTok, '', '', ReasonFormatNextLbl);
-                exit(false);
+                ReasonIsValid := false;
+                Reason := '';
+                Argument.AddError(Enum::"Bifrost Error Code ori"::InvalidParameterFormat, ReasonFormatLbl, ReasonTok, Check.Received(Token), TextExpectedLbl, ReasonFormatNextLbl);
             end;
         Setup.ReadIsolation := IsolationLevel::ReadCommitted;
         Setup.GetOrDefault();
-        if Setup."Require Reason" and (DelChr(Reason, '<>', ' ') = '') then begin
-            Argument.RespondWithError(Enum::"Bifrost Error Code ori"::MissingParameter, ReasonMissingLbl, ReasonTok, '', '', ReasonMissingNextLbl);
-            exit(false);
-        end;
-        exit(true);
+        if ReasonIsValid and Setup."Require Reason" and (DelChr(Reason, '<>', ' ') = '') then
+            Argument.AddError(Enum::"Bifrost Error Code ori"::MissingParameter, ReasonMissingLbl, ReasonTok, '', TextExpectedLbl, ReasonMissingNextLbl);
+        exit(Check.Finish(Argument));
     end;
 
     local procedure CheckStatus(var Argument: Record "Message Argument ori"; Correction: Record "Dimension Correction ori"): Boolean
@@ -518,6 +519,7 @@ codeunit 10076525 "Dim Corr Undo Impl ori" implements "Msg Interface ori", "Msg 
         Errors.Add(Contracts.ErrorEntry(Enum::"Bifrost Error Code ori"::RecordNotFound, 'The correction does not exist.', 'Use the correctionNo returned by Dimensions.Correction.Run.'));
         Errors.Add(Contracts.ErrorEntry(Enum::"Bifrost Error Code ori"::PreconditionFailed, 'The correction is Running or already Undone, has no logged rows, a logged row was changed later or no longer exists (the rows are listed), a logged posting date is outside the allowed posting period, the undo changes a dimension on a correction blocked list (bifrost or microsoft), or the old set uses a blocked dimension or value. Nothing was written.', 'Follow nextStep: open the posting period in General Ledger Setup or change the user range in User Setup; wait; undo the later correction first or correct the rows with Dimensions.Correction.Preview and Run; remove the dimension from the blocked list with Dimensions.Setup.Set (or Microsoft''s Dimension Correction setup) and undo again; or unblock the dimension or value in Business Central and undo again.'));
         Errors.Add(Contracts.ErrorEntry(Enum::"Bifrost Error Code ori"::BusinessCentralError, 'A row failed while writing; the message names the table and key. Everything was rolled back and no log entry remains.', 'Fix the named row and try again.'));
+        Errors.Add(Contracts.ErrorEntry(Enum::"Bifrost Error Code ori"::MultipleErrors, 'Two or more request values are wrong. Every problem is listed in errors[] with its parameter path (for example changes[1].action), the value received and what was expected.', 'Fix every listed parameter and send the request again.'));
         exit(true);
     end;
 

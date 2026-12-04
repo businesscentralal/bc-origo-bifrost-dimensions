@@ -32,6 +32,7 @@ codeunit 10076513 "Dim Corr Run Impl ori" implements "Msg Interface ori", "Msg D
         NoTaskNextLbl: Label 'Narrow the selection to at most the background threshold, or raise backgroundThreshold with Dimensions.Setup.Set.', Comment = 'is-IS=Þrengdu valið niður í í mesta lagi bakgrunnsmörkin, eða hækkaðu backgroundThreshold með Dimensions.Setup.Set.';
         TooManyLbl: Label 'The selection has more than %1 rows.', Comment = '%1 = rows; is-IS=Valið inniheldur fleiri en %1 línur.';
         TooManyNextLbl: Label 'narrow the selection', Comment = 'is-IS=þrengdu valið';
+        TokenExpectedLbl: Label 'text', Comment = 'is-IS=texti';
         TokenFormatLbl: Label 'previewToken has the wrong type.', Comment = 'is-IS=previewToken er af röngu tagi.';
         TokenFormatNextLbl: Label 'Send previewToken as the text returned by Dimensions.Correction.Preview.', Comment = 'is-IS=Sendu previewToken sem textann úr Dimensions.Correction.Preview.';
 
@@ -95,6 +96,7 @@ codeunit 10076513 "Dim Corr Run Impl ori" implements "Msg Interface ori", "Msg D
         Setup: Record "Dimension Corr. Setup ori";
         Correction: Record "Dimension Correction ori";
         PreviewImpl: Codeunit "Dim Corr Preview Impl ori";
+        Check: Codeunit "Dim Request Check ori";
         Engine: Codeunit "Dim Corr. Engine ori";
         Writer: Codeunit "Dim Corr. Writer ori";
         Selection: JsonArray;
@@ -107,15 +109,14 @@ codeunit 10076513 "Dim Corr Run Impl ori" implements "Msg Interface ori", "Msg D
         OkCount: Integer;
         RefusedDetails: Text;
     begin
-        if not PreviewImpl.ReadRequest(Argument) then
-            exit;
-        PreviewImpl.GetParsed(Selection, Changes, Reason);
+        PreviewImpl.CollectRequest(Argument);
         Request := Argument.GetRequestJson();
         if Request.Get('previewToken', Token) then
-            if not ReadToken(Token, SentToken) then begin
-                Argument.RespondWithError(Enum::"Bifrost Error Code ori"::InvalidParameterFormat, TokenFormatLbl, 'previewToken', '', '', TokenFormatNextLbl);
-                exit;
-            end;
+            if not ReadToken(Token, SentToken) then
+                Argument.AddError(Enum::"Bifrost Error Code ori"::InvalidParameterFormat, TokenFormatLbl, 'previewToken', Check.Received(Token), TokenExpectedLbl, TokenFormatNextLbl);
+        if not Check.Finish(Argument) then
+            exit;
+        PreviewImpl.GetParsed(Selection, Changes, Reason);
         Engine.SetAllowPartial(PreviewImpl.GetAllowPartial());
         if not Engine.Preview(Selection, Changes, 100000, Preview) then begin
             Argument.RespondWithError(Enum::"Bifrost Error Code ori"::InvalidParameter, StrSubstNo(TooManyLbl, 100000), 'selection', '', '', TooManyNextLbl);
@@ -319,6 +320,7 @@ codeunit 10076513 "Dim Corr Run Impl ori" implements "Msg Interface ori", "Msg D
         Errors.Add(Contracts.ErrorEntry(Enum::"Bifrost Error Code ori"::PreconditionFailed, PartialNotesLbl, DocumentRefusedNextLbl));
         Errors.Add(Contracts.ErrorEntry(Enum::"Bifrost Error Code ori"::PreconditionFailed, 'The previewToken is stale (nextStep "preview again"), no row can be corrected (including posting dates outside the allowed period), or a background run is needed but background tasks cannot be created.', 'Preview again or narrow the selection.'));
         Errors.Add(Contracts.ErrorEntry(Enum::"Bifrost Error Code ori"::BusinessCentralError, 'A row failed while writing; the message names the table and key. At or below backgroundThreshold, everything is rolled back and no log entry remains. Above the threshold, Dimensions.Correction.Get reports status Failed with the error; completed batches and their log lines remain.', 'For a synchronous failure, fix or leave out the named row and preview again. For a failed background correction, inspect its recorded lines before retrying; completed batches have already changed those rows.'));
+        Errors.Add(Contracts.ErrorEntry(Enum::"Bifrost Error Code ori"::MultipleErrors, 'Two or more request values are wrong. Every problem is listed in errors[] with its parameter path (for example changes[1].action), the value received and what was expected.', 'Fix every listed parameter and send the request again.'));
         exit(true);
     end;
 

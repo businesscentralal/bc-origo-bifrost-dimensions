@@ -450,6 +450,23 @@ codeunit 98320 "Dim Setup Msg Tst ori"
         Assert.IsTrue(Reply.GetText('nextStep') <> '', 'Actionable next step');
     end;
 
+    /// <summary>#18: Setup.Set answers every wrong value with its path and received value, and saves nothing.</summary>
+    [Test]
+    procedure Scenario_Issue18_MultipleErrorsSaveNothing()
+    var
+        Setup: Record "Dimension Corr. Setup ori";
+        Reply: JsonObject;
+    begin
+        Initialize(1033);
+        Reply := Invoke(Enum::"Message Type ori"::"Dimensions.Setup.Set", '{"backgroundThreshold":"abc","requireReason":"maybe","blockedDimensions":["NOSUCHDIM",5]}');
+        AssertCollected(Reply, 4);
+        AssertCollectedError(Reply, 0, 'InvalidParameterFormat', 'backgroundThreshold', 'abc');
+        AssertCollectedError(Reply, 1, 'InvalidParameterFormat', 'requireReason', 'maybe');
+        AssertCollectedError(Reply, 2, 'RecordNotFound', 'blockedDimensions[1]', 'NOSUCHDIM');
+        AssertCollectedError(Reply, 3, 'InvalidParameterFormat', 'blockedDimensions[2]', '5');
+        Assert.IsTrue(Setup.IsEmpty(), 'Refused requests save nothing');
+    end;
+
     local procedure Initialize(NewLanguageId: Integer)
     var
         Setup: Record "Setup ori";
@@ -494,5 +511,25 @@ codeunit 98320 "Dim Setup Msg Tst ori"
         Setup.DeleteAll();
         BlockedDim.DeleteAll();
         MicrosoftBlocked.DeleteAll();
+    end;
+
+    local procedure AssertCollected(Reply: JsonObject; ExpectedCount: Integer)
+    begin
+        Assert.AreEqual('Error', Reply.GetText('status'), 'Refusal: ' + Format(Reply));
+        Assert.AreEqual('MultipleErrors', Reply.GetText('code'), 'Top-level code: ' + Format(Reply));
+        Assert.AreEqual(ExpectedCount, Reply.GetArray('errors').Count(), 'Every problem is reported: ' + Format(Reply));
+    end;
+
+    local procedure AssertCollectedError(Reply: JsonObject; Index: Integer; ExpectedCode: Text; ExpectedParameter: Text; ExpectedReceived: Text)
+    var
+        Entry: JsonObject;
+    begin
+        Entry := Reply.GetArray('errors').GetObject(Index);
+        Assert.AreEqual(ExpectedCode, Entry.GetText('code'), 'Code of error ' + Format(Index) + ': ' + Format(Reply));
+        Assert.AreEqual(ExpectedParameter, Entry.GetText('parameter'), 'Parameter of error ' + Format(Index) + ': ' + Format(Reply));
+        if ExpectedReceived = '' then
+            Assert.IsFalse(Entry.Contains('received'), 'No received value for error ' + Format(Index) + ': ' + Format(Reply))
+        else
+            Assert.AreEqual(ExpectedReceived, Entry.GetText('received'), 'Received of error ' + Format(Index) + ': ' + Format(Reply));
     end;
 }

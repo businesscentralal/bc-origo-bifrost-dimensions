@@ -308,6 +308,55 @@ codeunit 98302 "Dim Entries Find Tst ori"
         Assert.AreEqual(ValueATok, Reply.GetArray('rows').GetObject(0).GetArray('dimensions').GetObject(0).GetText('value'), 'Dimension value');
     end;
 
+    /// <summary>#18: a request with several wrong values answers every problem, with parameter path and received value.</summary>
+    [Test]
+    procedure Scenario_Issue18_MultipleErrorsAreCollected()
+    var
+        Reply: JsonObject;
+    begin
+        Initialize();
+        Reply := Invoke('{"postingDateFrom":"26.09.2026"}');
+        AssertCollected(Reply, 2);
+        AssertCollectedError(Reply, 0, 'MissingParameter', 'target', '');
+        AssertCollectedError(Reply, 1, 'InvalidParameterFormat', 'postingDateFrom', '26.09.2026');
+        Reply := Invoke('{"target":"G/L Entry","maxRows":0,"entryNos":[1,null,"x"],"dimensions":[{"code":"NOSUCHDIM","value":"X"},5]}');
+        AssertCollected(Reply, 4);
+        AssertCollectedError(Reply, 0, 'InvalidParameter', 'maxRows', '0');
+        AssertCollectedError(Reply, 1, 'InvalidParameter', 'dimensions[1].code', 'NOSUCHDIM');
+        AssertCollectedError(Reply, 2, 'InvalidParameterFormat', 'dimensions[2]', '5');
+        AssertCollectedError(Reply, 3, 'InvalidParameter', 'entryNos[2]', 'null');
+    end;
+
+    /// <summary>#18: one wrong value keeps its single typed answer; a dd.MM.yyyy date gets the ISO suggestion.</summary>
+    [Test]
+    procedure Scenario_Issue18_SingleErrorKeepsCodeAndDateSuggestion()
+    var
+        Reply: JsonObject;
+    begin
+        Initialize();
+        Reply := Invoke('{"target":"G/L Entry","postingDateFrom":"26.09.2026"}');
+        Assert.AreEqual('InvalidParameterFormat', Reply.GetText('code'), 'Single error code: ' + Format(Reply));
+        Assert.AreEqual('postingDateFrom', Reply.GetText('parameter'), 'Parameter: ' + Format(Reply));
+        Assert.AreEqual('26.09.2026', Reply.GetText('received'), 'Received: ' + Format(Reply));
+        Assert.IsTrue(StrPos(Format(Reply), '2026-09-26') > 0, 'ISO suggestion: ' + Format(Reply));
+    end;
+
+    /// <summary>#18: an unknown target names the closest registry name and still lists the valid names.</summary>
+    [Test]
+    procedure Scenario_Issue18_UnknownTargetSuggestsClosestName()
+    var
+        Reply: JsonObject;
+    begin
+        Initialize();
+        Reply := Invoke('{"target":"Sales Invoices"}');
+        AssertRefusal(Reply, 'InvalidParameter');
+        Assert.AreEqual('target', Reply.GetText('parameter'), 'Parameter: ' + Format(Reply));
+        Assert.AreEqual('Sales Invoices', Reply.GetText('received'), 'Received: ' + Format(Reply));
+        Assert.IsTrue(StrPos(Reply.GetText('error'), 'Did you mean "Sales Invoice"?') > 0, 'Suggestion in message: ' + Format(Reply));
+        Assert.IsTrue(StrPos(Reply.GetText('nextStep'), 'Sales Invoice') > 0, 'Suggestion in next step: ' + Format(Reply));
+        Assert.IsTrue(StrPos(Reply.GetText('error'), 'G/L Entry') > 0, 'Valid names stay listed: ' + Format(Reply));
+    end;
+
     local procedure Initialize()
     var
         Dimension: Record Dimension;
@@ -421,5 +470,25 @@ codeunit 98302 "Dim Entries Find Tst ori"
         Assert.AreEqual('Error', Reply.GetText('status'), 'Refusal: ' + Format(Reply));
         Assert.AreEqual(ExpectedCode, Reply.GetText('code'), 'Typed code: ' + Format(Reply));
         Assert.IsTrue(Reply.GetText('nextStep') <> '', 'Actionable next step');
+    end;
+
+    local procedure AssertCollected(Reply: JsonObject; ExpectedCount: Integer)
+    begin
+        Assert.AreEqual('Error', Reply.GetText('status'), 'Refusal: ' + Format(Reply));
+        Assert.AreEqual('MultipleErrors', Reply.GetText('code'), 'Top-level code: ' + Format(Reply));
+        Assert.AreEqual(ExpectedCount, Reply.GetArray('errors').Count(), 'Every problem is reported: ' + Format(Reply));
+    end;
+
+    local procedure AssertCollectedError(Reply: JsonObject; Index: Integer; ExpectedCode: Text; ExpectedParameter: Text; ExpectedReceived: Text)
+    var
+        Entry: JsonObject;
+    begin
+        Entry := Reply.GetArray('errors').GetObject(Index);
+        Assert.AreEqual(ExpectedCode, Entry.GetText('code'), 'Code of error ' + Format(Index) + ': ' + Format(Reply));
+        Assert.AreEqual(ExpectedParameter, Entry.GetText('parameter'), 'Parameter of error ' + Format(Index) + ': ' + Format(Reply));
+        if ExpectedReceived = '' then
+            Assert.IsFalse(Entry.Contains('received'), 'No received value for error ' + Format(Index) + ': ' + Format(Reply))
+        else
+            Assert.AreEqual(ExpectedReceived, Entry.GetText('received'), 'Received of error ' + Format(Index) + ': ' + Format(Reply));
     end;
 }
