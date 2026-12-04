@@ -15,7 +15,7 @@ using System.Utilities;
 /// <summary>
 /// Tests Dimensions.Correction.Undo: the undo restores the sets and the global and shortcut fields and is logged as a new
 /// correction; a second undo, a running correction, a row changed by a later correction and a blocked dimension are refused
-/// with nothing written; invalid input; the permission sets; help in English and Icelandic. Each test seeds its own XDIMV data,
+/// with nothing written (a blocked-list refusal names the list and points to Dimensions.Setup.Set, #17); invalid input; the permission sets; help in English and Icelandic. Each test seeds its own XDIMV data,
 /// then restores General Ledger Setup and the setup and deletes only the correction-log rows that run created.
 /// The undo of a Failed background correction lands with story D4 (#5), which adds background runs.
 /// </summary>
@@ -192,9 +192,11 @@ codeunit 98380 "Dim Corr Undo Tst ori"
         Dimension.Modify(false);
         // [WHEN] Undoing
         Reply := Invoke(StrSubstNo('{"correctionNo":%1,"reason":"r"}', CorrectionNo));
-        // [THEN] PreconditionFailed; the entry keeps the corrected set
+        // [THEN] PreconditionFailed; the next step unblocks in BC, never Preview/Run; the entry keeps the corrected set
         Assert.AreEqual('PreconditionFailed', Reply.GetText('code'), Format(Reply));
         Assert.IsTrue(StrPos(Format(Reply), DimensionTok) > 0, 'Names the dimension: ' + Format(Reply));
+        AssertNoDeadEnd(Reply);
+        Assert.AreEqual(0, StrPos(Reply.GetText('nextStep'), 'Dimensions.Setup.Set'), 'Not a blocked-list next step: ' + Format(Reply));
         GLEntry.Get(EntryNo);
         Assert.AreEqual(DimensionSetFor(ValueBTok), GLEntry."Dimension Set ID", 'Not changed');
         // [WHEN] Unblocked, but on the Bifrost correction blocked list
@@ -202,9 +204,92 @@ codeunit 98380 "Dim Corr Undo Tst ori"
         Dimension.Modify(false);
         SetSetup(StrSubstNo('["%1"]', DimensionTok));
         Reply := Invoke(StrSubstNo('{"correctionNo":%1,"reason":"r"}', CorrectionNo));
-        // [THEN] Still refused
+        // [THEN] Still refused, naming the list and pointing to Dimensions.Setup.Set
         Assert.AreEqual('PreconditionFailed', Reply.GetText('code'), Format(Reply));
         Assert.IsTrue(StrPos(Format(Reply), '(bifrost)') > 0, 'Names the list: ' + Format(Reply));
+        Assert.IsTrue(StrPos(Reply.GetText('nextStep'), 'Dimensions.Setup.Set') > 0, 'Next step names Setup.Set: ' + Format(Reply));
+        AssertNoDeadEnd(Reply);
+        GLEntry.Get(EntryNo);
+        Assert.AreEqual(DimensionSetFor(ValueBTok), GLEntry."Dimension Set ID", 'Not changed');
+        Cleanup();
+    end;
+
+    /// <summary>#17 AC1/AC2/AC4: undoing a correction that only added a blocked-list dimension to an empty set blames the list, not the old set; following nextStep (remove from the list, undo again) succeeds.</summary>
+    [Test]
+    procedure Scenario_17_AC01_AddedBlockedListDimensionNamesTheList()
+    var
+        GLEntry: Record "G/L Entry";
+        Correction: Record "Dimension Correction ori";
+        Reply: JsonObject;
+        EntryNo: Integer;
+        CorrectionNo: Integer;
+        CorrectedSetId: Integer;
+    begin
+        // [GIVEN] An entry with an empty dimension set, corrected to XDIMV = XVA, then XDIMV is put on the Bifrost blocked list
+        Initialize();
+        // A preceding dimensioned entry must not leak into the empty-set fixture via FindLast.
+        SeedGLEntry(DocumentTok + '-PREV', ValueBTok);
+        EntryNo := SeedGLEntryWithoutDimensions(DocumentTok);
+        GLEntry.Get(EntryNo);
+        Assert.AreEqual(0, GLEntry."Dimension Set ID", 'Fixture starts with an empty dimension set');
+        Assert.AreEqual('', GLEntry."Global Dimension 1 Code", 'Fixture starts without global dimension 1');
+        Assert.AreEqual('', GLEntry."Global Dimension 2 Code", 'Fixture starts without global dimension 2');
+        CorrectionNo := RunEntryCorrection(EntryNo, ValueATok);
+        GLEntry.Get(EntryNo);
+        CorrectedSetId := GLEntry."Dimension Set ID";
+        AssertSetIsOnly(CorrectedSetId, ValueATok);
+        SetSetup(StrSubstNo('["%1"]', DimensionTok));
+        // [WHEN] Undoing
+        Reply := Invoke(StrSubstNo('{"correctionNo":%1,"reason":"r"}', CorrectionNo));
+        // [THEN] PreconditionFailed naming the dimension and the list, not the old set; nextStep names Dimensions.Setup.Set
+        Assert.AreEqual('PreconditionFailed', Reply.GetText('code'), Format(Reply));
+        Assert.IsTrue(StrPos(Reply.GetText('error'), DimensionTok) > 0, 'Names the dimension: ' + Format(Reply));
+        Assert.IsTrue(StrPos(Reply.GetText('error'), 'The undo changes dimension') > 0, 'Explains the blocked-list finding: ' + Format(Reply));
+        Assert.IsTrue(StrPos(Reply.GetText('error'), '(bifrost)') > 0, 'Names the list: ' + Format(Reply));
+        Assert.AreEqual(0, StrPos(Reply.GetText('error'), 'old dimension set'), 'Does not blame the old set: ' + Format(Reply));
+        Assert.AreEqual(0, StrPos(Reply.GetText('error'), 'Gamla víddarsettið'), 'Does not blame the old set (is-IS): ' + Format(Reply));
+        Assert.IsTrue(StrPos(Reply.GetText('nextStep'), 'Dimensions.Setup.Set') > 0, 'Next step names Setup.Set: ' + Format(Reply));
+        AssertNoDeadEnd(Reply);
+        GLEntry.Get(EntryNo);
+        Assert.AreEqual(CorrectedSetId, GLEntry."Dimension Set ID", 'Not changed');
+        // [WHEN] Following nextStep: remove the dimension from the list and undo again
+        SetSetup('[]');
+        Reply := Invoke(StrSubstNo('{"correctionNo":%1,"reason":"r"}', CorrectionNo));
+        // [THEN] Success; the entry is back on the empty set and the correction is Undone
+        Assert.AreEqual('Success', Reply.GetText('status'), Format(Reply));
+        GLEntry.Get(EntryNo);
+        Assert.AreEqual(0, GLEntry."Dimension Set ID", 'Empty set restored');
+        Assert.AreEqual('', GLEntry."Global Dimension 1 Code", 'Global dimension 1 cleared');
+        Correction.Get(CorrectionNo);
+        Assert.AreEqual(Correction.Status::Undone, Correction.Status, 'Undone');
+        Cleanup();
+    end;
+
+    /// <summary>#17 AC3: a BC-blocked value in the restored set refuses with its own message and next step, not the blocked-list one and not Preview/Run.</summary>
+    [Test]
+    procedure Scenario_17_AC03_BlockedValueInRestoredSetHasItsOwnMessage()
+    var
+        DimensionValue: Record "Dimension Value";
+        GLEntry: Record "G/L Entry";
+        Reply: JsonObject;
+        EntryNo: Integer;
+        CorrectionNo: Integer;
+    begin
+        // [GIVEN] XVA corrected to XVB, then value XVA is blocked in BC
+        Initialize();
+        EntryNo := SeedGLEntry(DocumentTok, ValueATok);
+        CorrectionNo := RunEntryCorrection(EntryNo, ValueBTok);
+        DimensionValue.Get(DimensionTok, ValueATok);
+        DimensionValue.Blocked := true;
+        DimensionValue.Modify(false);
+        // [WHEN] Undoing
+        Reply := Invoke(StrSubstNo('{"correctionNo":%1,"reason":"r"}', CorrectionNo));
+        // [THEN] PreconditionFailed naming the value, not a blocked list; no Preview/Run dead end
+        Assert.AreEqual('PreconditionFailed', Reply.GetText('code'), Format(Reply));
+        Assert.IsTrue(StrPos(Reply.GetText('error'), ValueATok) > 0, 'Names the value: ' + Format(Reply));
+        Assert.AreEqual(0, StrPos(Reply.GetText('error'), '(bifrost)'), 'Not a blocked-list finding: ' + Format(Reply));
+        Assert.AreEqual(0, StrPos(Reply.GetText('nextStep'), 'Dimensions.Setup.Set'), 'Not a blocked-list next step: ' + Format(Reply));
+        AssertNoDeadEnd(Reply);
         GLEntry.Get(EntryNo);
         Assert.AreEqual(DimensionSetFor(ValueBTok), GLEntry."Dimension Set ID", 'Not changed');
         Cleanup();
@@ -594,15 +679,27 @@ codeunit 98380 "Dim Corr Undo Tst ori"
         exit(DimensionManagement.GetDimensionSetID(TempSetEntry));
     end;
 
+    local procedure AssertSetIsOnly(SetId: Integer; ValueCode: Text)
+    var
+        DimensionSetEntry: Record "Dimension Set Entry";
+    begin
+        DimensionSetEntry.SetRange("Dimension Set ID", SetId);
+        Assert.AreEqual(1, DimensionSetEntry.Count(), StrSubstNo('Dimension set %1 holds only %2', SetId, DimensionTok));
+        DimensionSetEntry.FindFirst();
+        Assert.AreEqual(DimensionTok, Format(DimensionSetEntry."Dimension Code"), StrSubstNo('Dimension set %1 code', SetId));
+        Assert.AreEqual(ValueCode, Format(DimensionSetEntry."Dimension Value Code"), StrSubstNo('Dimension set %1 value', SetId));
+    end;
+
     local procedure SeedGLEntry(DocumentNo: Text; ValueCode: Text): Integer
     var
         GLEntry: Record "G/L Entry";
     begin
-        GLEntry.Init();
         if GLEntry.FindLast() then
             GLEntry."Entry No." += 1
         else
             GLEntry."Entry No." := 1;
+        // FindLast loads all fields; reset them while retaining the new primary key.
+        GLEntry.Init();
         GLEntry."Document No." := CopyStr(DocumentNo, 1, MaxStrLen(GLEntry."Document No."));
         GLEntry."Posting Date" := 20260115D;
         GLEntry.Description := 'Dimensions undo test';
@@ -610,6 +707,29 @@ codeunit 98380 "Dim Corr Undo Tst ori"
         GLEntry."Global Dimension 1 Code" := CopyStr(ValueCode, 1, MaxStrLen(GLEntry."Global Dimension 1 Code"));
         GLEntry.Insert(false);
         exit(GLEntry."Entry No.");
+    end;
+
+    local procedure SeedGLEntryWithoutDimensions(DocumentNo: Text): Integer
+    var
+        GLEntry: Record "G/L Entry";
+    begin
+        if GLEntry.FindLast() then
+            GLEntry."Entry No." += 1
+        else
+            GLEntry."Entry No." := 1;
+        // FindLast loads all fields; reset them while retaining the new primary key.
+        GLEntry.Init();
+        GLEntry."Document No." := CopyStr(DocumentNo, 1, MaxStrLen(GLEntry."Document No."));
+        GLEntry."Posting Date" := 20260115D;
+        GLEntry.Description := 'Dimensions undo test';
+        GLEntry.Insert(false);
+        exit(GLEntry."Entry No.");
+    end;
+
+    local procedure AssertNoDeadEnd(Reply: JsonObject)
+    begin
+        Assert.AreNotEqual('', Reply.GetText('nextStep'), 'Next step: ' + Format(Reply));
+        Assert.AreEqual(0, StrPos(Reply.GetText('nextStep'), 'Dimensions.Correction.Preview'), 'No Preview/Run dead end: ' + Format(Reply));
     end;
 
     local procedure SeedSalesInvoice(DocumentNo: Text; ValueCode: Text)

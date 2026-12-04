@@ -53,11 +53,12 @@ codeunit 10076525 "Dim Corr Undo Impl ori" implements "Msg Interface ori", "Msg 
         ClosedPeriodRowLbl: Label '%1 %2: %3', Comment = '%1 = table, %2 = key, %3 = posting-period refusal; is-IS=%1 %2: %3';
         MoreRowsLbl: Label 'and %1 more', Comment = '%1 = row count; is-IS=og %1 til viðbótar';
         ChangedNextLbl: Label 'Undo the later correction first, or correct the listed rows with Dimensions.Correction.Preview and Dimensions.Correction.Run.', Comment = 'is-IS=Afturkallaðu síðari leiðréttinguna fyrst eða leiðréttu línurnar sem eru taldar upp með Dimensions.Correction.Preview og Dimensions.Correction.Run.';
-        BlockedLbl: Label 'The old dimension set uses blocked dimensions: %1', Comment = '%1 = the blocked dimensions; is-IS=Gamla víddarsettið notar læstar víddir: %1';
+        BlockedLbl: Label 'The old dimension set uses a blocked dimension or value: %1.', Comment = '%1 = the blocked dimensions and values; is-IS=Gamla víddarsettið notar læsta vídd eða læst gildi: %1.';
         DimensionBlockedLbl: Label 'dimension %1 is blocked', Comment = '%1 = dimension code; is-IS=víddin %1 er læst';
         ValueBlockedLbl: Label 'value %2 of dimension %1 is blocked', Comment = '%1 = dimension code, %2 = value; is-IS=gildið %2 í víddinni %1 er læst';
-        CorrectionBlockedLbl: Label 'dimension %1 is on the dimension correction blocked list (%2)', Comment = '%1 = dimension code, %2 = bifrost or microsoft; is-IS=víddin %1 er á bannlista víddaleiðréttinga (%2)';
-        BlockedNextLbl: Label 'There is no override: correct the rows with Dimensions.Correction.Preview and Dimensions.Correction.Run instead.', Comment = 'is-IS=Ekki er hægt að fara fram hjá þessu: leiðréttu línurnar frekar með Dimensions.Correction.Preview og Dimensions.Correction.Run.';
+        CorrectionBlockedLbl: Label 'The undo changes dimension %1, which is on the dimension correction blocked list (%2).', Comment = '%1 = dimension code, %2 = bifrost or microsoft; is-IS=Afturköllunin breytir víddinni %1, sem er á læstum lista víddaleiðréttinga (%2).';
+        CorrectionBlockedNextLbl: Label 'Remove the dimension from the blocked list with Dimensions.Setup.Set (Bifrost list) or in Microsoft''s Dimension Correction setup, then undo again.', Comment = 'is-IS=Fjarlægðu víddina af læsta listanum með Dimensions.Setup.Set (Bifröst-listi) eða í uppsetningu Microsoft víddaleiðréttinga og afturkallaðu svo aftur.';
+        BlockedNextLbl: Label 'Unblock the dimension or value in Business Central (Dimensions page), then undo again.', Comment = 'is-IS=Opnaðu víddina eða gildið í Business Central (síðan Víddir) og afturkallaðu svo aftur.';
 
     /// <summary>Reports availability for users who may write the correction log.</summary>
     /// <returns>True when the user has the required permission.</returns>
@@ -282,7 +283,7 @@ codeunit 10076525 "Dim Corr Undo Impl ori" implements "Msg Interface ori", "Msg 
             ChangedCodes.Add(DimensionCode);
     end;
 
-    /// <summary>Refuses when a dimension or value of a restored set is blocked, or a changed dimension is on a correction blocked list.</summary>
+    /// <summary>Refuses when a changed dimension is on a correction blocked list, or a dimension or value of a restored set is blocked; each kind has its own message and next step.</summary>
     local procedure CheckBlocked(var Argument: Record "Message Argument ori"; RunRows: JsonArray; ChangedCodes: List of [Text]): Boolean
     var
         Dimension: Record Dimension;
@@ -292,10 +293,19 @@ codeunit 10076525 "Dim Corr Undo Impl ori" implements "Msg Interface ori", "Msg 
         MicrosoftBlocked: Record "Dim Correction Blocked Setup";
         Item: JsonToken;
         SetIds: List of [Integer];
-        Findings: List of [Text];
+        SetFindings: List of [Text];
+        ListFindings: List of [Text];
         SetId: Integer;
         DimensionCode: Text;
+        ErrorText: Text;
+        NextStep: Text;
     begin
+        foreach DimensionCode in ChangedCodes do begin
+            if BlockedDim.Get(CopyStr(DimensionCode, 1, MaxStrLen(BlockedDim."Dimension Code"))) then
+                AddFinding(ListFindings, StrSubstNo(CorrectionBlockedLbl, DimensionCode, 'bifrost'));
+            if MicrosoftBlocked.Get(CopyStr(DimensionCode, 1, MaxStrLen(MicrosoftBlocked."Dimension Code"))) then
+                AddFinding(ListFindings, StrSubstNo(CorrectionBlockedLbl, DimensionCode, 'microsoft'));
+        end;
         foreach Item in RunRows do begin
             SetId := Item.AsObject().GetInteger('newSetId');
             if not SetIds.Contains(SetId) then
@@ -307,22 +317,31 @@ codeunit 10076525 "Dim Corr Undo Impl ori" implements "Msg Interface ori", "Msg 
                 repeat
                     if Dimension.Get(SetEntry."Dimension Code") then
                         if Dimension.Blocked then
-                            AddFinding(Findings, StrSubstNo(DimensionBlockedLbl, Dimension.Code));
+                            AddFinding(SetFindings, StrSubstNo(DimensionBlockedLbl, Dimension.Code));
                     if DimensionValue.Get(SetEntry."Dimension Code", SetEntry."Dimension Value Code") then
                         if DimensionValue.Blocked then
-                            AddFinding(Findings, StrSubstNo(ValueBlockedLbl, DimensionValue."Dimension Code", DimensionValue.Code));
+                            AddFinding(SetFindings, StrSubstNo(ValueBlockedLbl, DimensionValue."Dimension Code", DimensionValue.Code));
                 until SetEntry.Next() = 0;
         end;
-        foreach DimensionCode in ChangedCodes do begin
-            if BlockedDim.Get(CopyStr(DimensionCode, 1, MaxStrLen(BlockedDim."Dimension Code"))) then
-                AddFinding(Findings, StrSubstNo(CorrectionBlockedLbl, DimensionCode, 'bifrost'));
-            if MicrosoftBlocked.Get(CopyStr(DimensionCode, 1, MaxStrLen(MicrosoftBlocked."Dimension Code"))) then
-                AddFinding(Findings, StrSubstNo(CorrectionBlockedLbl, DimensionCode, 'microsoft'));
-        end;
-        if Findings.Count() = 0 then
+        if (ListFindings.Count() = 0) and (SetFindings.Count() = 0) then
             exit(true);
-        Argument.RespondWithError(Enum::"Bifrost Error Code ori"::PreconditionFailed, StrSubstNo(BlockedLbl, JoinRows(Findings)), CorrectionNoTok, '', '', BlockedNextLbl);
+        foreach DimensionCode in ListFindings do
+            AppendSentence(ErrorText, DimensionCode);
+        if ListFindings.Count() > 0 then
+            AppendSentence(NextStep, CorrectionBlockedNextLbl);
+        if SetFindings.Count() > 0 then begin
+            AppendSentence(ErrorText, StrSubstNo(BlockedLbl, JoinRows(SetFindings)));
+            AppendSentence(NextStep, BlockedNextLbl);
+        end;
+        Argument.RespondWithError(Enum::"Bifrost Error Code ori"::PreconditionFailed, ErrorText, CorrectionNoTok, '', '', NextStep);
         exit(false);
+    end;
+
+    local procedure AppendSentence(var Target: Text; Sentence: Text)
+    begin
+        if Target <> '' then
+            Target += ' ';
+        Target += Sentence;
     end;
 
     local procedure AddFinding(var Findings: List of [Text]; Finding: Text)
@@ -497,7 +516,7 @@ codeunit 10076525 "Dim Corr Undo Impl ori" implements "Msg Interface ori", "Msg 
         Errors.Add(Contracts.ErrorEntry(Enum::"Bifrost Error Code ori"::MissingParameter, 'correctionNo is missing, or reason is missing while the setup requires it.', 'Send the missing parameter; read requireReason with Dimensions.Setup.Get.'));
         Errors.Add(Contracts.ErrorEntry(Enum::"Bifrost Error Code ori"::InvalidParameterFormat, 'correctionNo is not a positive whole number, or reason is not text.', 'Send correctionNo as a number and reason as text.'));
         Errors.Add(Contracts.ErrorEntry(Enum::"Bifrost Error Code ori"::RecordNotFound, 'The correction does not exist.', 'Use the correctionNo returned by Dimensions.Correction.Run.'));
-        Errors.Add(Contracts.ErrorEntry(Enum::"Bifrost Error Code ori"::PreconditionFailed, 'The correction is Running or already Undone, has no logged rows, a logged row was changed later or no longer exists (the rows are listed), a logged posting date is outside the allowed posting period, or the old set uses a blocked dimension or value or a dimension on a correction blocked list. Nothing was written.', 'Follow nextStep: open the posting period in General Ledger Setup or change the user range in User Setup, wait, undo the later correction first, or correct the rows with Dimensions.Correction.Preview and Run. There is no override for blocked dimensions.'));
+        Errors.Add(Contracts.ErrorEntry(Enum::"Bifrost Error Code ori"::PreconditionFailed, 'The correction is Running or already Undone, has no logged rows, a logged row was changed later or no longer exists (the rows are listed), a logged posting date is outside the allowed posting period, the undo changes a dimension on a correction blocked list (bifrost or microsoft), or the old set uses a blocked dimension or value. Nothing was written.', 'Follow nextStep: open the posting period in General Ledger Setup or change the user range in User Setup; wait; undo the later correction first or correct the rows with Dimensions.Correction.Preview and Run; remove the dimension from the blocked list with Dimensions.Setup.Set (or Microsoft''s Dimension Correction setup) and undo again; or unblock the dimension or value in Business Central and undo again.'));
         Errors.Add(Contracts.ErrorEntry(Enum::"Bifrost Error Code ori"::BusinessCentralError, 'A row failed while writing; the message names the table and key. Everything was rolled back and no log entry remains.', 'Fix the named row and try again.'));
         exit(true);
     end;
