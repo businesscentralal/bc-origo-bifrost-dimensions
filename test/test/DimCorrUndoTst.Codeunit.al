@@ -9,6 +9,8 @@ using Origo.Bifrost;
 using Origo.Bifrost.Dimensions;
 using System.TestLibraries.Security.AccessControl;
 using System.TestLibraries.Utilities;
+using System.Security.User;
+using System.Utilities;
 
 /// <summary>
 /// Tests Dimensions.Correction.Undo: the undo restores the sets and the global and shortcut fields and is logged as a new
@@ -21,7 +23,8 @@ codeunit 98380 "Dim Corr Undo Tst ori"
 {
     Subtype = Test;
     TestPermissions = Disabled;
-    Permissions = tabledata "G/L Entry" = RIMD,
+    Permissions = tabledata "User Setup" = RIMD,
+                  tabledata "G/L Entry" = RIMD,
                   tabledata "Sales Invoice Header" = RIMD,
                   tabledata "Sales Invoice Line" = RIMD,
                   tabledata Dimension = RIMD,
@@ -325,6 +328,123 @@ codeunit 98380 "Dim Corr Undo Tst ori"
         Reply := Dispatch(Enum::"Message Type ori"::"Dimensions.Correction.Run", Body);
         Assert.AreEqual('Success', Reply.GetText('status'), 'Run: ' + Format(Reply));
         exit(Reply.GetInteger('correctionNo'));
+    end;
+
+    /// <summary>#21 AC4/AC5/AC7: one closed logged row refuses the whole undo, then reopening permits restoration.</summary>
+    [Test]
+    procedure Scenario_21_AC04_ClosedPeriodUndoIsAtomic()
+    var
+        SavedGL: Record "General Ledger Setup";
+        SavedUser: Record "User Setup";
+        GLEntry: Record "G/L Entry";
+        Header: Record "Sales Invoice Header";
+        Correction: Record "Dimension Correction ori";
+        HadUser: Boolean;
+        EntryNo: Integer;
+        CorrectionNo: Integer;
+        SavedLanguage: Integer;
+        Language: Integer;
+        LogCount: Integer;
+        Reply: JsonObject;
+    begin
+        Initialize();
+        SavePeriod(SavedGL, SavedUser, HadUser);
+        SetPeriod(0D, 0D, true);
+        SetPeriod(0D, 0D, false);
+        SeedSalesInvoice(DocumentTok, ValueATok);
+        EntryNo := SeedGLEntry(DocumentTok, ValueATok);
+        CorrectionNo := RunDocumentCorrection(ValueBTok);
+        LogCount := Correction.Count();
+        // Keep the document inside the period: only the G/L row is now closed.
+        Header.Get(DocumentTok);
+        Header."Posting Date" := 20260116D;
+        Header.Modify(false);
+        SetPeriod(20260116D, 0D, false);
+        SavedLanguage := GlobalLanguage();
+        for Language := 1 to 2 do begin
+            if Language = 1 then
+                GlobalLanguage(1033)
+            else
+                GlobalLanguage(1039);
+            Reply := InvokeInCurrentLanguage(Enum::"Message Type ori"::"Dimensions.Correction.Undo", StrSubstNo('{"correctionNo":%1,"reason":"Xperiod test"}', CorrectionNo));
+            Assert.AreEqual('PreconditionFailed', Reply.GetText('code'), 'Closed period refusal');
+            Assert.IsTrue(Reply.GetText('error').Contains('G/L Entry'), 'Names refused row');
+            Assert.IsTrue(Reply.GetText('error').Contains(Format(20260115D)), 'Names posting date');
+            Assert.IsTrue(Reply.GetText('error').Contains(Format(20260116D)), 'Names period');
+            Assert.AreEqual(LogCount, Correction.Count(), 'No undo log');
+            GLEntry.Get(EntryNo);
+            Assert.AreEqual(DimensionSetFor(ValueBTok), GLEntry."Dimension Set ID", 'Closed row unchanged');
+            Header.Get(DocumentTok);
+            Assert.AreEqual(DimensionSetFor(ValueBTok), Header."Dimension Set ID", 'Open row unchanged too');
+            Correction.Get(CorrectionNo);
+            Assert.AreEqual(Correction.Status::Completed, Correction.Status, 'Original not undone');
+        end;
+        GlobalLanguage(SavedLanguage);
+        SetPeriod(0D, 0D, false);
+        Reply := Invoke(StrSubstNo('{"correctionNo":%1,"reason":"Xperiod opened"}', CorrectionNo));
+        Assert.AreEqual('Success', Reply.GetText('status'), 'Reopening allows undo');
+        GLEntry.Get(EntryNo);
+        Assert.AreEqual(DimensionSetFor(ValueATok), GLEntry."Dimension Set ID", 'Old set restored');
+        RestorePeriod(SavedGL, SavedUser, HadUser);
+        Cleanup();
+    end;
+
+    // Message types have no page action. Dispatch with an explicit LCID rather than the company's default language.
+    local procedure InvokeInCurrentLanguage(MessageType: Enum "Message Type ori"; Body: Text) Reply: JsonObject
+    var
+        Dispatcher: Codeunit "Dispatcher ori";
+        ResponseBlob: Codeunit "Temp Blob";
+        Request: BigText;
+        ResponseStream: InStream;
+        TaskId: Guid;
+        MessageId: Guid;
+        ResponseType: Text[100];
+        ResponseTime: Duration;
+    begin
+        Request.AddText(Body);
+        Dispatcher.EnqueueAndProcess(MessageType, Enum::"Message Version ori"::"1.0", '', 'XDIM21TST', 'application/json', Request, TaskId, GlobalLanguage(), MessageId, ResponseBlob, ResponseType, ResponseTime, true);
+        ResponseBlob.CreateInStream(ResponseStream);
+        Assert.IsTrue(Reply.ReadFrom(ResponseStream), 'Structured response in the requested language');
+    end;
+
+    local procedure SavePeriod(var SavedGL: Record "General Ledger Setup"; var SavedUser: Record "User Setup"; var HadUser: Boolean)
+    begin
+        SavedGL.Get();
+        HadUser := SavedUser.Get(UserId());
+    end;
+
+    local procedure SetPeriod(FromDate: Date; ToDate: Date; UserRange: Boolean)
+    var
+        GLSetup: Record "General Ledger Setup";
+        UserSetup: Record "User Setup";
+    begin
+        if UserRange then begin
+            if not UserSetup.Get(UserId()) then begin
+                UserSetup.Init();
+                UserSetup."User ID" := CopyStr(UserId(), 1, MaxStrLen(UserSetup."User ID"));
+                UserSetup.Insert(false);
+            end;
+            UserSetup."Allow Posting From" := FromDate;
+            UserSetup."Allow Posting To" := ToDate;
+            UserSetup.Modify(false);
+        end else begin
+            GLSetup.Get();
+            GLSetup."Allow Posting From" := FromDate;
+            GLSetup."Allow Posting To" := ToDate;
+            GLSetup.Modify(false);
+        end;
+    end;
+
+    local procedure RestorePeriod(SavedGL: Record "General Ledger Setup"; SavedUser: Record "User Setup"; HadUser: Boolean)
+    var
+        UserSetup: Record "User Setup";
+    begin
+        SetPeriod(SavedGL."Allow Posting From", SavedGL."Allow Posting To", false);
+        if HadUser then
+            SetPeriod(SavedUser."Allow Posting From", SavedUser."Allow Posting To", true)
+        else
+            if UserSetup.Get(UserId()) then
+                UserSetup.Delete(false);
     end;
 
     local procedure Initialize()

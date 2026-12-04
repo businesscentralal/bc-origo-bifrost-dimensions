@@ -157,6 +157,7 @@ codeunit 10076521 "Dim Correction Get Impl ori" implements "Msg Interface ori", 
         Count: Integer;
         Truncated: Boolean;
     begin
+        Count := 0;
         Correction.Ascending(false);
         if Correction.FindSet() then
             repeat
@@ -185,6 +186,7 @@ codeunit 10076521 "Dim Correction Get Impl ori" implements "Msg Interface ori", 
         LineCount: Integer;
         LinesTruncated: Boolean;
     begin
+        LineCount := 0;
         Line.SetRange("Correction No.", Correction."Entry No.");
         if Line.FindSet() then
             repeat
