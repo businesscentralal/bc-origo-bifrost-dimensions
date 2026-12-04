@@ -20,6 +20,7 @@ codeunit 10076500 "Dim Corr Preview Impl ori" implements "Msg Interface ori", "M
         ReasonText: Text;
         DescriptionLbl: Label 'Previews a dimension correction on posted entries and documents: cascade, validation, new dimension sets and a preview token. Nothing is corrected.', MaxLength = 250, Comment = 'is-IS=Forskoðar víddaleiðréttingu á bókuðum færslum og skjölum: dreifingu, sannprófun, ný víddarsett og forskoðunarlykil. Engu er breytt.';
         KeywordsLbl: Label 'dimension correction preview, correct dimensions, change department, remove dimension, posted documents, validation, cascade, preview token', Comment = 'is-IS=forskoðun víddaleiðréttingar, leiðrétta víddir, breyta deild, fjarlægja vídd, bókuð skjöl, sannprófun, dreifing, forskoðunarlykill, víddaleiðrétting';
+        PostingPeriodNotesLbl: Label 'Rows with a non-empty posting date outside the allowed posting period are refused (PostingDateClosed in Preview; PreconditionFailed for Undo). Allow Posting From and Allow Posting To in General Ledger Setup define the inclusive range. If either bound is set for the current user in User Setup, that user range replaces the company range; an empty bound is open. Run recomputes this check, including background runs. Undo refuses the entire correction without writing if any logged row is outside the period. The refusal names the date, range and setup source. Open the period in General Ledger Setup or change the user range in User Setup before retrying, or correct only rows inside the period.', Comment = 'is-IS=Línum með bókunardagsetningu utan leyfilegs bókunartímabils er hafnað (PostingDateClosed í Preview; PreconditionFailed við afturköllun). Leyfa bókun frá og Leyfa bókun til í Uppsetning fjárhags skilgreina tímabilið með báðum endadögum. Ef annað hvort mark er sett fyrir núverandi notanda í Uppsetning notanda kemur tímabil notandans í stað tímabils fyrirtækisins; tómt mark er opið. Run endurmetur þessa athugun, einnig í bakgrunnskeyrslum. Afturköllun hafnar allri leiðréttingunni án breytinga ef einhver skráð lína er utan tímabilsins. Synjunin nefnir dagsetningu, tímabil og uppruna uppsetningar. Opnaðu tímabilið í Uppsetning fjárhags eða breyttu tímabili notandans í Uppsetning notanda áður en þú reynir aftur, eða leiðréttu aðeins línur innan tímabilsins.';
         NotesLbl: Label 'Submit to POST /queues. Nothing is corrected: only Dimension Set records may be created. A header selection cascades to its lines and, for a documentNo selection, to the ledger entries of that document, only where their dimension set equals the header''s original set; others are skipped with reason "own dimensions". reason is required when the setup says so (Dimensions.Setup.Get). The previewToken is a hash of the selection, the changes and every row''s Dimension Set ID and expires after 30 minutes; above maxRows (default 5000) the call is refused.', Comment = 'is-IS=Sendist á POST /queues. Engu er leiðrétt: aðeins víddarsett geta orðið til. Val á hausi dreifist á línur hans og, við val á documentNo, á færslur skjalsins, aðeins þar sem víddarsettið er það sama og upprunalegt sett hauss; aðrar eru sniðgengnar með ástæðunni "own dimensions". reason er skylda ef uppsetningin krefst þess (Dimensions.Setup.Get). previewToken er hakk af valinu, breytingunum og víddarsetti hverrar línu og rennur út eftir 30 mínútur; yfir maxRows (sjálfgefið 5000) er kallinu hafnað.';
         SelectionMissingLbl: Label 'selection is missing.', Comment = 'is-IS=selection vantar.';
         SelectionNextLbl: Label 'Send selection as an array of {target, entryNos} and/or {documentNo, target}.', Comment = 'is-IS=Sendu selection sem fylki af {target, entryNos} og/eða {documentNo, target}.';
@@ -213,6 +214,8 @@ codeunit 10076500 "Dim Corr Preview Impl ori" implements "Msg Interface ori", "M
         KeyIndex: Integer;
         Path: Text;
         ItemIsValid: Boolean;
+        SelectionPathLbl: Label 'selection[%1]', Locked = true;
+        SelectionEntryPathLbl: Label '%1.entryNos[%2]', Locked = true;
     begin
         if Items.Count() = 0 then begin
             Argument.AddError(Enum::"Bifrost Error Code ori"::InvalidParameter, SelectionItemLbl, 'selection', '[]', SelectionExpectedLbl, SelectionItemNextLbl);
@@ -220,7 +223,7 @@ codeunit 10076500 "Dim Corr Preview Impl ori" implements "Msg Interface ori", "M
         end;
         foreach Item in Items do begin
             Index += 1;
-            Path := StrSubstNo('selection[%1]', Index);
+            Path := StrSubstNo(SelectionPathLbl, Index);
             Clear(Normalized);
             Clear(NormalizedKeys);
             TargetName := '';
@@ -261,7 +264,7 @@ codeunit 10076500 "Dim Corr Preview Impl ori" implements "Msg Interface ori", "M
                             KeyIndex += 1;
                             if (not KeyItem.IsValue()) or KeyItem.AsValue().IsNull() then begin
                                 ItemIsValid := false;
-                                Argument.AddError(Enum::"Bifrost Error Code ori"::InvalidParameter, SelectionItemLbl, StrSubstNo('%1.entryNos[%2]', Path, KeyIndex), Check.Received(KeyItem), SelectionExpectedLbl, SelectionItemNextLbl);
+                                Argument.AddError(Enum::"Bifrost Error Code ori"::InvalidParameter, SelectionItemLbl, StrSubstNo(SelectionEntryPathLbl, Path, KeyIndex), Check.Received(KeyItem), SelectionExpectedLbl, SelectionItemNextLbl);
                             end else begin
                                 KeyItem.WriteTo(Serialized);
                                 if CopyStr(Serialized, 1, 1) = '"' then
@@ -296,6 +299,7 @@ codeunit 10076500 "Dim Corr Preview Impl ori" implements "Msg Interface ori", "M
         Index: Integer;
         Path: Text;
         ItemIsValid: Boolean;
+        ChangePathLbl: Label 'changes[%1]', Locked = true;
     begin
         if Items.Count() = 0 then begin
             Argument.AddError(Enum::"Bifrost Error Code ori"::InvalidParameter, ChangeItemLbl, 'changes', '[]', ChangeExpectedLbl, ChangeItemNextLbl);
@@ -303,7 +307,7 @@ codeunit 10076500 "Dim Corr Preview Impl ori" implements "Msg Interface ori", "M
         end;
         foreach Item in Items do begin
             Index += 1;
-            Path := StrSubstNo('changes[%1]', Index);
+            Path := StrSubstNo(ChangePathLbl, Index);
             Clear(Normalized);
             CodeText := '';
             ActionText := '';
@@ -522,7 +526,7 @@ codeunit 10076500 "Dim Corr Preview Impl ori" implements "Msg Interface ori", "M
     /// <summary>Returns the notes contract chapter.</summary>
     procedure GetNotes(var Notes: Text): Boolean
     begin
-        Notes := NotesLbl;
+        Notes := NotesLbl + ' ' + PostingPeriodNotesLbl;
         exit(true);
     end;
 }

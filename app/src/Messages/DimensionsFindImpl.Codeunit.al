@@ -413,8 +413,8 @@ codeunit 10076494 "Dimensions Find Impl ori" implements "Msg Interface ori", "Ms
 
     local procedure KeyObject(var RecRef: RecordRef) KeyValues: JsonObject
     var
-        KeyRef: KeyRef;
         FieldRef: FieldRef;
+        KeyRef: KeyRef;
         Index: Integer;
         IntegerValue: Integer;
     begin
@@ -460,9 +460,10 @@ codeunit 10076494 "Dimensions Find Impl ori" implements "Msg Interface ori", "Ms
             if SetEntry.Get(SetId, CopyStr(DimensionCodes.Get(Index), 1, MaxStrLen(SetEntry."Dimension Code"))) then begin
                 if UpperCase(SetEntry."Dimension Value Code") <> UpperCase(DimensionValues.Get(Index)) then
                     exit(false);
-            end else
-                if DimensionValues.Get(Index) <> '' then
-                    exit(false);
+                continue;
+            end;
+            if DimensionValues.Get(Index) <> '' then
+                exit(false);
         end;
         exit(true);
     end;
@@ -489,11 +490,11 @@ codeunit 10076494 "Dimensions Find Impl ori" implements "Msg Interface ori", "Ms
 
     local procedure ReadRequest(var Argument: Record "Message Argument ori"): Boolean
     var
+        DateReader: Codeunit "Request Value Reader ori";
+        Check: Codeunit "Dim Request Check ori";
         Request: JsonObject;
         Token: JsonToken;
         Target: Enum "Dim. Correction Target ori";
-        DateReader: Codeunit "Request Value Reader ori";
-        Check: Codeunit "Dim Request Check ori";
         TextsAreValid: Boolean;
         DatesAreValid: Boolean;
     begin
@@ -591,10 +592,11 @@ codeunit 10076494 "Dimensions Find Impl ori" implements "Msg Interface ori", "Ms
         ValueText: Text;
         Index: Integer;
         Path: Text;
+        DimensionPathLbl: Label 'dimensions[%1]', Locked = true;
     begin
         foreach Item in Items do begin
             Index += 1;
-            Path := StrSubstNo('dimensions[%1]', Index);
+            Path := StrSubstNo(DimensionPathLbl, Index);
             if not Item.IsObject() then
                 Argument.AddError(Enum::"Bifrost Error Code ori"::InvalidParameterFormat, StrSubstNo(FormatLbl, Path), Path, Check.Received(Item), ObjectExpectedLbl, FormatNextStepLbl)
             else begin
@@ -622,6 +624,7 @@ codeunit 10076494 "Dimensions Find Impl ori" implements "Msg Interface ori", "Ms
         Serialized: Text;
         KeyText: Text;
         Index: Integer;
+        EntryNoPathLbl: Label 'entryNos[%1]', Locked = true;
     begin
         if TextsAreValid and (TargetName = '') then begin
             Argument.AddError(Enum::"Bifrost Error Code ori"::InvalidParameter, EntryNosLbl, 'entryNos', '', '', EntryNosNextStepLbl);
@@ -634,7 +637,7 @@ codeunit 10076494 "Dimensions Find Impl ori" implements "Msg Interface ori", "Ms
         foreach Item in Items do begin
             Index += 1;
             if (not Item.IsValue()) or Item.AsValue().IsNull() then
-                Argument.AddError(Enum::"Bifrost Error Code ori"::InvalidParameter, EntryNosLbl, StrSubstNo('entryNos[%1]', Index), Check.Received(Item), EntryNosExpectedLbl, EntryNosNextStepLbl)
+                Argument.AddError(Enum::"Bifrost Error Code ori"::InvalidParameter, EntryNosLbl, StrSubstNo(EntryNoPathLbl, Index), Check.Received(Item), EntryNosExpectedLbl, EntryNosNextStepLbl)
             else begin
                 Item.WriteTo(Serialized);
                 if CopyStr(Serialized, 1, 1) = '"' then

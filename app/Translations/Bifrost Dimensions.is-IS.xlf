@@ -255,6 +255,12 @@
           <note from="Developer" annotates="general" priority="2">is-IS=Sendist á POST /queues. Engu er leiðrétt: aðeins víddarsett geta orðið til. Val á hausi dreifist á línur hans og, við val á documentNo, á færslur skjalsins, aðeins þar sem víddarsettið er það sama og upprunalegt sett hauss; aðrar eru sniðgengnar með ástæðunni "own dimensions". reason er skylda ef uppsetningin krefst þess (Dimensions.Setup.Get). previewToken er hakk af valinu, breytingunum og víddarsetti hverrar línu og rennur út eftir 30 mínútur; yfir maxRows (sjálfgefið 5000) er kallinu hafnað.</note>
           <note from="Xliff Generator" annotates="general" priority="3">Codeunit Dim Corr Preview Impl ori - NamedType NotesLbl</note>
         </trans-unit>
+        <trans-unit id="Codeunit 234602278 - NamedType 2233926248" size-unit="char" translate="yes" xml:space="preserve">
+          <source>Rows with a non-empty posting date outside the allowed posting period are refused (PostingDateClosed in Preview; PreconditionFailed for Undo). Allow Posting From and Allow Posting To in General Ledger Setup define the inclusive range. If either bound is set for the current user in User Setup, that user range replaces the company range; an empty bound is open. Run recomputes this check, including background runs. Undo refuses the entire correction without writing if any logged row is outside the period. The refusal names the date, range and setup source. Open the period in General Ledger Setup or change the user range in User Setup before retrying, or correct only rows inside the period.</source>
+          <target>Línum með bókunardagsetningu utan leyfilegs bókunartímabils er hafnað (PostingDateClosed í Preview; PreconditionFailed við afturköllun). Leyfa bókun frá og Leyfa bókun til í Uppsetning fjárhags skilgreina tímabilið með báðum endadögum. Ef annað hvort mark er sett fyrir núverandi notanda í Uppsetning notanda kemur tímabil notandans í stað tímabils fyrirtækisins; tómt mark er opið. Run endurmetur þessa athugun, einnig í bakgrunnskeyrslum. Afturköllun hafnar allri leiðréttingunni án breytinga ef einhver skráð lína er utan tímabilsins. Synjunin nefnir dagsetningu, tímabil og uppruna uppsetningar. Opnaðu tímabilið í Uppsetning fjárhags eða breyttu tímabili notandans í Uppsetning notanda áður en þú reynir aftur, eða leiðréttu aðeins línur innan tímabilsins.</target>
+          <note from="Developer" annotates="general" priority="2">is-IS=Línum með bókunardagsetningu utan leyfilegs bókunartímabils er hafnað (PostingDateClosed í Preview; PreconditionFailed við afturköllun). Leyfa bókun frá og Leyfa bókun til í Uppsetning fjárhags skilgreina tímabilið með báðum endadögum. Ef annað hvort mark er sett fyrir núverandi notanda í Uppsetning notanda kemur tímabil notandans í stað tímabils fyrirtækisins; tómt mark er opið. Run endurmetur þessa athugun, einnig í bakgrunnskeyrslum. Afturköllun hafnar allri leiðréttingunni án breytinga ef einhver skráð lína er utan tímabilsins. Synjunin nefnir dagsetningu, tímabil og uppruna uppsetningar. Opnaðu tímabilið í Uppsetning fjárhags eða breyttu tímabili notandans í Uppsetning notanda áður en þú reynir aftur, eða leiðréttu aðeins línur innan tímabilsins.</note>
+          <note from="Xliff Generator" annotates="general" priority="3">Codeunit Dim Corr Preview Impl ori - NamedType PostingPeriodNotesLbl</note>
+        </trans-unit>
         <trans-unit id="Codeunit 234602278 - NamedType 1427305926" size-unit="char" translate="yes" xml:space="preserve">
           <source>reason is required by the dimension correction setup.</source>
           <target>Uppsetning víddaleiðréttinga krefst reason.</target>
@@ -345,6 +351,12 @@
           <note from="Developer" annotates="general" priority="2">is-IS=forskoðaðu aftur og breyttu valinu eða breytingunum</note>
           <note from="Xliff Generator" annotates="general" priority="3">Codeunit Dim Corr Run Impl ori - NamedType NothingNextLbl</note>
         </trans-unit>
+        <trans-unit id="Codeunit 346385187 - NamedType 2233926248" size-unit="char" translate="yes" xml:space="preserve">
+          <source>Rows with a non-empty posting date outside the allowed posting period are refused (PostingDateClosed in Preview; PreconditionFailed for Undo). Allow Posting From and Allow Posting To in General Ledger Setup define the inclusive range. If either bound is set for the current user in User Setup, that user range replaces the company range; an empty bound is open. Run recomputes this check, including background runs. Undo refuses the entire correction without writing if any logged row is outside the period. The refusal names the date, range and setup source. Open the period in General Ledger Setup or change the user range in User Setup before retrying, or correct only rows inside the period.</source>
+          <target>Línum með bókunardagsetningu utan leyfilegs bókunartímabils er hafnað (PostingDateClosed í Preview; PreconditionFailed við afturköllun). Leyfa bókun frá og Leyfa bókun til í Uppsetning fjárhags skilgreina tímabilið með báðum endadögum. Ef annað hvort mark er sett fyrir núverandi notanda í Uppsetning notanda kemur tímabil notandans í stað tímabils fyrirtækisins; tómt mark er opið. Run endurmetur þessa athugun, einnig í bakgrunnskeyrslum. Afturköllun hafnar allri leiðréttingunni án breytinga ef einhver skráð lína er utan tímabilsins. Synjunin nefnir dagsetningu, tímabil og uppruna uppsetningar. Opnaðu tímabilið í Uppsetning fjárhags eða breyttu tímabili notandans í Uppsetning notanda áður en þú reynir aftur, eða leiðréttu aðeins línur innan tímabilsins.</target>
+          <note from="Developer" annotates="general" priority="2">is-IS=Línum með bókunardagsetningu utan leyfilegs bókunartímabils er hafnað (PostingDateClosed í Preview; PreconditionFailed við afturköllun). Leyfa bókun frá og Leyfa bókun til í Uppsetning fjárhags skilgreina tímabilið með báðum endadögum. Ef annað hvort mark er sett fyrir núverandi notanda í Uppsetning notanda kemur tímabil notandans í stað tímabils fyrirtækisins; tómt mark er opið. Run endurmetur þessa athugun, einnig í bakgrunnskeyrslum. Afturköllun hafnar allri leiðréttingunni án breytinga ef einhver skráð lína er utan tímabilsins. Synjunin nefnir dagsetningu, tímabil og uppruna uppsetningar. Opnaðu tímabilið í Uppsetning fjárhags eða breyttu tímabili notandans í Uppsetning notanda áður en þú reynir aftur, eða leiðréttu aðeins línur innan tímabilsins.</note>
+          <note from="Xliff Generator" annotates="general" priority="3">Codeunit Dim Corr Run Impl ori - NamedType PostingPeriodNotesLbl</note>
+        </trans-unit>
         <trans-unit id="Codeunit 346385187 - NamedType 2163047340" size-unit="char" translate="yes" xml:space="preserve">
           <source>preview again</source>
           <target>forskoðaðu aftur</target>
@@ -410,6 +422,18 @@
           <target>%1 %2 (núverandi sett %3, skráð %4)</target>
           <note from="Developer" annotates="general" priority="2">%1 = table, %2 = key, %3 = current set, %4 = logged new set; is-IS=%1 %2 (núverandi sett %3, skráð %4)</note>
           <note from="Xliff Generator" annotates="general" priority="3">Codeunit Dim Corr Undo Impl ori - NamedType ChangedRowLbl</note>
+        </trans-unit>
+        <trans-unit id="Codeunit 1637680020 - NamedType 3588961895" size-unit="char" translate="yes" xml:space="preserve">
+          <source>%1 logged rows of correction %2 are outside the allowed posting period: %3</source>
+          <target>%1 skráðar línur leiðréttingar %2 eru utan leyfilegs bókunartímabils: %3</target>
+          <note from="Developer" annotates="general" priority="2">%1 = row count, %2 = correction no., %3 = rows with date and range; is-IS=%1 skráðar línur leiðréttingar %2 eru utan leyfilegs bókunartímabils: %3</note>
+          <note from="Xliff Generator" annotates="general" priority="3">Codeunit Dim Corr Undo Impl ori - NamedType ClosedPeriodLbl</note>
+        </trans-unit>
+        <trans-unit id="Codeunit 1637680020 - NamedType 144497577" size-unit="char" translate="yes" xml:space="preserve">
+          <source>%1 %2: %3</source>
+          <target>%1 %2: %3</target>
+          <note from="Developer" annotates="general" priority="2">%1 = table, %2 = key, %3 = posting-period refusal; is-IS=%1 %2: %3</note>
+          <note from="Xliff Generator" annotates="general" priority="3">Codeunit Dim Corr Undo Impl ori - NamedType ClosedPeriodRowLbl</note>
         </trans-unit>
         <trans-unit id="Codeunit 1637680020 - NamedType 237210832" size-unit="char" translate="yes" xml:space="preserve">
           <source>dimension %1 is on the dimension correction blocked list (%2)</source>
@@ -494,6 +518,12 @@
           <target>Notaðu correctionNo úr Dimensions.Correction.Run.</target>
           <note from="Developer" annotates="general" priority="2">is-IS=Notaðu correctionNo úr Dimensions.Correction.Run.</note>
           <note from="Xliff Generator" annotates="general" priority="3">Codeunit Dim Corr Undo Impl ori - NamedType NotFoundNextLbl</note>
+        </trans-unit>
+        <trans-unit id="Codeunit 1637680020 - NamedType 2233926248" size-unit="char" translate="yes" xml:space="preserve">
+          <source>Rows with a non-empty posting date outside the allowed posting period are refused (PostingDateClosed in Preview; PreconditionFailed for Undo). Allow Posting From and Allow Posting To in General Ledger Setup define the inclusive range. If either bound is set for the current user in User Setup, that user range replaces the company range; an empty bound is open. Run recomputes this check, including background runs. Undo refuses the entire correction without writing if any logged row is outside the period. The refusal names the date, range and setup source. Open the period in General Ledger Setup or change the user range in User Setup before retrying, or correct only rows inside the period.</source>
+          <target>Línum með bókunardagsetningu utan leyfilegs bókunartímabils er hafnað (PostingDateClosed í Preview; PreconditionFailed við afturköllun). Leyfa bókun frá og Leyfa bókun til í Uppsetning fjárhags skilgreina tímabilið með báðum endadögum. Ef annað hvort mark er sett fyrir núverandi notanda í Uppsetning notanda kemur tímabil notandans í stað tímabils fyrirtækisins; tómt mark er opið. Run endurmetur þessa athugun, einnig í bakgrunnskeyrslum. Afturköllun hafnar allri leiðréttingunni án breytinga ef einhver skráð lína er utan tímabilsins. Synjunin nefnir dagsetningu, tímabil og uppruna uppsetningar. Opnaðu tímabilið í Uppsetning fjárhags eða breyttu tímabili notandans í Uppsetning notanda áður en þú reynir aftur, eða leiðréttu aðeins línur innan tímabilsins.</target>
+          <note from="Developer" annotates="general" priority="2">is-IS=Línum með bókunardagsetningu utan leyfilegs bókunartímabils er hafnað (PostingDateClosed í Preview; PreconditionFailed við afturköllun). Leyfa bókun frá og Leyfa bókun til í Uppsetning fjárhags skilgreina tímabilið með báðum endadögum. Ef annað hvort mark er sett fyrir núverandi notanda í Uppsetning notanda kemur tímabil notandans í stað tímabils fyrirtækisins; tómt mark er opið. Run endurmetur þessa athugun, einnig í bakgrunnskeyrslum. Afturköllun hafnar allri leiðréttingunni án breytinga ef einhver skráð lína er utan tímabilsins. Synjunin nefnir dagsetningu, tímabil og uppruna uppsetningar. Opnaðu tímabilið í Uppsetning fjárhags eða breyttu tímabili notandans í Uppsetning notanda áður en þú reynir aftur, eða leiðréttu aðeins línur innan tímabilsins.</note>
+          <note from="Xliff Generator" annotates="general" priority="3">Codeunit Dim Corr Undo Impl ori - NamedType PostingPeriodNotesLbl</note>
         </trans-unit>
         <trans-unit id="Codeunit 1637680020 - NamedType 504247551" size-unit="char" translate="yes" xml:space="preserve">
           <source>reason must be text.</source>
@@ -597,6 +627,12 @@
           <note from="Developer" annotates="general" priority="2">is-IS=Notaðu kóða úr víddalistanum.</note>
           <note from="Xliff Generator" annotates="general" priority="3">Codeunit Dim Corr. Engine ori - NamedType DimensionUnknownNextLbl</note>
         </trans-unit>
+        <trans-unit id="Codeunit 390213292 - NamedType 86934952" size-unit="char" translate="yes" xml:space="preserve">
+          <source>General Ledger Setup</source>
+          <target>Uppsetning fjárhags</target>
+          <note from="Developer" annotates="general" priority="2">is-IS=Uppsetning fjárhags</note>
+          <note from="Xliff Generator" annotates="general" priority="3">Codeunit Dim Corr. Engine ori - NamedType GeneralLedgerSourceLbl</note>
+        </trans-unit>
         <trans-unit id="Codeunit 390213292 - NamedType 3844472375" size-unit="char" translate="yes" xml:space="preserve">
           <source>Dimension %1 must have a value (Code Mandatory) for %2.</source>
           <target>Víddin %1 verður að hafa gildi (Kóði skylda) fyrir %2.</target>
@@ -609,11 +645,35 @@
           <note from="Developer" annotates="general" priority="2">%1 = dimension code, %2 = source no.; is-IS=Víddin %1 má ekki hafa gildi (Enginn kóði) fyrir %2.</note>
           <note from="Xliff Generator" annotates="general" priority="3">Codeunit Dim Corr. Engine ori - NamedType NoCodeLbl</note>
         </trans-unit>
+        <trans-unit id="Codeunit 390213292 - NamedType 3762060344" size-unit="char" translate="yes" xml:space="preserve">
+          <source>unbounded</source>
+          <target>ótakmarkað</target>
+          <note from="Developer" annotates="general" priority="2">is-IS=ótakmarkað</note>
+          <note from="Xliff Generator" annotates="general" priority="3">Codeunit Dim Corr. Engine ori - NamedType OpenBoundLbl</note>
+        </trans-unit>
+        <trans-unit id="Codeunit 390213292 - NamedType 252821672" size-unit="char" translate="yes" xml:space="preserve">
+          <source>Posting date %1 is outside the allowed posting period %2 - %3 (%4).</source>
+          <target>Bókunardagsetningin %1 er utan leyfilegs bókunartímabils %2 - %3 (%4).</target>
+          <note from="Developer" annotates="general" priority="2">%1 = posting date, %2 = first allowed date, %3 = last allowed date, %4 = setup source; is-IS=Bókunardagsetningin %1 er utan leyfilegs bókunartímabils %2 - %3 (%4).</note>
+          <note from="Xliff Generator" annotates="general" priority="3">Codeunit Dim Corr. Engine ori - NamedType PostingDateClosedLbl</note>
+        </trans-unit>
+        <trans-unit id="Codeunit 390213292 - NamedType 2148083676" size-unit="char" translate="yes" xml:space="preserve">
+          <source>Open the allowed posting period %1 - %2 in %3 (or change the user range in User Setup) before correcting or undoing, or correct only rows inside the period.</source>
+          <target>Opnaðu leyfilega bókunartímabilið %1 - %2 í %3 (eða breyttu tímabili notandans í Uppsetning notanda) áður en þú leiðréttir eða afturkallar, eða leiðréttu aðeins línur innan tímabilsins.</target>
+          <note from="Developer" annotates="general" priority="2">%1 = first allowed date, %2 = last allowed date, %3 = setup source; is-IS=Opnaðu leyfilega bókunartímabilið %1 - %2 í %3 (eða breyttu tímabili notandans í Uppsetning notanda) áður en þú leiðréttir eða afturkallar, eða leiðréttu aðeins línur innan tímabilsins.</note>
+          <note from="Xliff Generator" annotates="general" priority="3">Codeunit Dim Corr. Engine ori - NamedType PostingPeriodNextLbl</note>
+        </trans-unit>
         <trans-unit id="Codeunit 390213292 - NamedType 2233429183" size-unit="char" translate="yes" xml:space="preserve">
           <source>Dimension %1 must have the value %3 (Same Code) for %2.</source>
           <target>Víddin %1 verður að hafa gildið %3 (Sami kóði) fyrir %2.</target>
           <note from="Developer" annotates="general" priority="2">%1 = dimension code, %2 = source no., %3 = required value; is-IS=Víddin %1 verður að hafa gildið %3 (Sami kóði) fyrir %2.</note>
           <note from="Xliff Generator" annotates="general" priority="3">Codeunit Dim Corr. Engine ori - NamedType SameCodeLbl</note>
+        </trans-unit>
+        <trans-unit id="Codeunit 390213292 - NamedType 1604302747" size-unit="char" translate="yes" xml:space="preserve">
+          <source>User Setup</source>
+          <target>Uppsetning notanda</target>
+          <note from="Developer" annotates="general" priority="2">is-IS=Uppsetning notanda</note>
+          <note from="Xliff Generator" annotates="general" priority="3">Codeunit Dim Corr. Engine ori - NamedType UserSetupSourceLbl</note>
         </trans-unit>
         <trans-unit id="Codeunit 390213292 - NamedType 3183948835" size-unit="char" translate="yes" xml:space="preserve">
           <source>Value %2 of dimension %1 is blocked.</source>

@@ -4,6 +4,7 @@ using Microsoft.Finance.Analysis;
 using Microsoft.Finance.Dimension;
 using Microsoft.Finance.GeneralLedger.Ledger;
 using Microsoft.Finance.GeneralLedger.Setup;
+using Microsoft.Purchases.History;
 using Microsoft.Sales.History;
 using Origo.Bifrost;
 using Origo.Bifrost.Dimensions;
@@ -23,6 +24,8 @@ codeunit 98370 "Dim Corr Background Tst ori"
     Permissions = tabledata "G/L Entry" = RIMD,
                   tabledata "Sales Invoice Header" = RIMD,
                   tabledata "Sales Invoice Line" = RIMD,
+                  tabledata "Purch. Rcpt. Header" = RIMD,
+                  tabledata "Purch. Rcpt. Line" = RIMD,
                   tabledata Dimension = RIMD,
                   tabledata "Dimension Value" = RIMD,
                   tabledata "Dimension Set Entry" = RIMD,
@@ -70,6 +73,8 @@ codeunit 98370 "Dim Corr Background Tst ori"
         // [THEN] Three rows run in the background
         Assert.AreEqual('Running', Reply.GetText('status'), Format(Reply));
         Cleanup();
+        AssertLedgerSetupRestored();
+        AssertNoCorrectionLogFromThisRun();
         Commit();
     end;
 
@@ -105,6 +110,8 @@ codeunit 98370 "Dim Corr Background Tst ori"
         GLEntry.Get(Entries[1]);
         Assert.AreEqual(DimensionSetFor(DimensionTok, ValueATok, '', ''), GLEntry."Dimension Set ID", 'Not corrected yet');
         Cleanup();
+        AssertLedgerSetupRestored();
+        AssertNoCorrectionLogFromThisRun();
         Commit();
     end;
 
@@ -149,6 +156,8 @@ codeunit 98370 "Dim Corr Background Tst ori"
         end;
         Assert.IsFalse(Background.Process(Correction."Entry No.", 2), 'A completed correction is not processed again');
         Cleanup();
+        AssertLedgerSetupRestored();
+        AssertNoCorrectionLogFromThisRun();
         Commit();
     end;
 
@@ -196,6 +205,8 @@ codeunit 98370 "Dim Corr Background Tst ori"
         GLEntry.GetBySystemId(CorrectionLine."Record SystemId");
         Assert.AreEqual(GLEntry."Dimension Set ID", CorrectionLine."New Dimension Set ID", 'The log line matches the written row');
         Cleanup();
+        AssertLedgerSetupRestored();
+        AssertNoCorrectionLogFromThisRun();
         Commit();
     end;
 
@@ -234,6 +245,8 @@ codeunit 98370 "Dim Corr Background Tst ori"
         GLEntry.Get(Entries[1]);
         Assert.AreEqual(DimensionSetFor(DimensionTok, ValueATok, '', ''), GLEntry."Dimension Set ID", 'Row untouched');
         Cleanup();
+        AssertLedgerSetupRestored();
+        AssertNoCorrectionLogFromThisRun();
         Commit();
     end;
 
@@ -301,6 +314,8 @@ codeunit 98370 "Dim Corr Background Tst ori"
         Reply := Invoke(Enum::"Message Type ori"::"Dimensions.Correction.Get", '{"correctionNo":2147483000}');
         Assert.AreEqual('RecordNotFound', Reply.GetText('code'), Format(Reply));
         Cleanup();
+        AssertLedgerSetupRestored();
+        AssertNoCorrectionLogFromThisRun();
         Commit();
     end;
 
@@ -350,6 +365,34 @@ codeunit 98370 "Dim Corr Background Tst ori"
         Reply := Invoke(Enum::"Message Type ori"::"Dimensions.Correction.Get", StrSubstNo('{"correctionNo":%1,"includeLines":"yes"}', CorrectionNo));
         Assert.AreEqual('InvalidParameterFormat', Reply.GetText('code'), Format(Reply));
         Cleanup();
+        AssertLedgerSetupRestored();
+        AssertNoCorrectionLogFromThisRun();
+        Commit();
+    end;
+
+    /// <summary>#19 (DT-G314): Get names a corrected posted sales invoice and its lines with the registry names Sales Invoice and Sales Invoice Line, the same names Run and Undo return, and the header name is accepted as target by Find and Preview.</summary>
+    [Test]
+    procedure Scenario_19_GetUsesRegistryNamesForSalesInvoice()
+    begin
+        // [GIVEN] A posted sales invoice whose header and two lines carry XVA
+        Initialize(10);
+        SeedSalesInvoice(DocumentTok, ValueATok, ValueATok, ValueATok);
+        // [WHEN] Correcting it and reading the correction back / [THEN] Get, Run and Undo agree on the registry names
+        AssertRegistryNamesRoundTrip('Sales Invoice', 112, 113);
+        Cleanup();
+        Commit();
+    end;
+
+    /// <summary>#19 (DT-G314): Get names a corrected posted purchase receipt and its lines Purch. Rcpt. and Purch. Rcpt. Line, not the BC table names.</summary>
+    [Test]
+    procedure Scenario_19_GetUsesRegistryNamesForPurchaseReceipt()
+    begin
+        // [GIVEN] A posted purchase receipt whose header and two lines carry XVA
+        Initialize(10);
+        SeedPurchaseReceipt(DocumentTok, ValueATok);
+        // [WHEN] Correcting it and reading the correction back / [THEN] Get, Run and Undo agree on the registry names
+        AssertRegistryNamesRoundTrip('Purch. Rcpt.', 120, 121);
+        Cleanup();
         Commit();
     end;
 
@@ -396,6 +439,65 @@ codeunit 98370 "Dim Corr Background Tst ori"
         Assert.IsTrue(StrPos(Impl.GetDescription(), 'Listar') > 0, 'Icelandic description');
         Assert.IsTrue(StrPos(Notes, 'nýjasta fyrst') > 0, 'Icelandic notes');
         GlobalLanguage(SavedLanguage);
+    end;
+
+    local procedure AssertRegistryNamesRoundTrip(HeaderName: Text; HeaderTableNo: Integer; LineTableNo: Integer)
+    var
+        Reply: JsonObject;
+        Row: JsonObject;
+        Token: JsonToken;
+        RowToken: JsonToken;
+        RunTotals: Text;
+        UndoTotals: Text;
+        LineName: Text;
+        CorrectionNo: Integer;
+    begin
+        LineName := HeaderName + ' Line';
+        Reply := Invoke(Enum::"Message Type ori"::"Dimensions.Correction.Run", StrSubstNo('{"selection":[{"documentNo":"%1"}],"changes":[{"code":"%2","action":"set","value":"%3"}],"reason":"r"}', DocumentTok, DimensionTok, ValueBTok));
+        Assert.AreEqual('Success', Reply.GetText('status'), Format(Reply));
+        Assert.AreEqual(3, Reply.GetInteger('rowCount'), 'Header and two lines');
+        CorrectionNo := Reply.GetInteger('correctionNo');
+        Reply.Get('totals', Token);
+        RunTotals := Format(Token);
+        Assert.IsTrue(StrPos(RunTotals, StrSubstNo('{"table":"%1","rows":1}', HeaderName)) > 0, 'Run header total: ' + RunTotals);
+        Assert.IsTrue(StrPos(RunTotals, StrSubstNo('{"table":"%1","rows":2}', LineName)) > 0, 'Run line total: ' + RunTotals);
+        // Get: tables[] and lines[] carry the registry names, tableNo unchanged
+        Reply := Invoke(Enum::"Message Type ori"::"Dimensions.Correction.Get", StrSubstNo('{"correctionNo":%1,"includeLines":true}', CorrectionNo));
+        Assert.AreEqual('Success', Reply.GetText('status'), Format(Reply));
+        Reply.Get('tables', Token);
+        Assert.AreEqual(2, Token.AsArray().Count(), 'Two tables: ' + Format(Token));
+        foreach RowToken in Token.AsArray() do begin
+            Row := RowToken.AsObject();
+            case Row.GetInteger('tableNo') of
+                HeaderTableNo:
+                    Assert.AreEqual(HeaderName, Row.GetText('table'), 'Get header table name');
+                LineTableNo:
+                    Assert.AreEqual(LineName, Row.GetText('table'), 'Get line table name');
+                else
+                    Assert.Fail('Unexpected table: ' + Format(Row));
+            end;
+            Assert.IsTrue(StrPos(RunTotals, StrSubstNo('{"table":"%1","rows":%2}', Row.GetText('table'), Row.GetInteger('rows'))) > 0, 'Get and Run agree: ' + Format(Row) + ' / ' + RunTotals);
+        end;
+        Assert.AreEqual(3, Reply.GetInteger('lineCount'), 'Line count');
+        Reply.Get('lines', Token);
+        foreach RowToken in Token.AsArray() do begin
+            Row := RowToken.AsObject();
+            if Row.GetText('table') <> HeaderName then
+                Assert.AreEqual(LineName, Row.GetText('table'), 'Get line name: ' + Format(Row));
+        end;
+        // The header name from Get is accepted as target by Find and Preview
+        Reply := Invoke(Enum::"Message Type ori"::"Dimensions.Entries.Find", StrSubstNo('{"target":"%1","documentNo":"%2"}', HeaderName, DocumentTok));
+        Assert.AreEqual('Success', Reply.GetText('status'), 'Find with the Get name: ' + Format(Reply));
+        Assert.AreEqual(1, Reply.GetInteger('rowCount'), 'Find finds the header: ' + Format(Reply));
+        Reply := Invoke(Enum::"Message Type ori"::"Dimensions.Correction.Preview", StrSubstNo('{"selection":[{"target":"%1","documentNo":"%2"}],"changes":[{"code":"%3","action":"set","value":"%4"}]}', HeaderName, DocumentTok, DimensionTok, ValueATok));
+        Assert.AreEqual('Success', Reply.GetText('status'), 'Preview with the Get name: ' + Format(Reply));
+        // Undo returns the same names
+        Reply := Invoke(Enum::"Message Type ori"::"Dimensions.Correction.Undo", StrSubstNo('{"correctionNo":%1,"reason":"r"}', CorrectionNo));
+        Assert.AreEqual('Success', Reply.GetText('status'), Format(Reply));
+        Reply.Get('totals', Token);
+        UndoTotals := Format(Token);
+        Assert.IsTrue(StrPos(UndoTotals, StrSubstNo('{"table":"%1","rows":1}', HeaderName)) > 0, 'Undo header total: ' + UndoTotals);
+        Assert.IsTrue(StrPos(UndoTotals, StrSubstNo('{"table":"%1","rows":2}', LineName)) > 0, 'Undo line total: ' + UndoTotals);
     end;
 
     local procedure RunBody(): Text
@@ -452,6 +554,8 @@ codeunit 98370 "Dim Corr Background Tst ori"
             LedgerSetupSaved := true;
         end;
         Cleanup();
+        AssertLedgerSetupRestored();
+        AssertNoCorrectionLogFromThisRun();
         SetSetup(Threshold);
         InsertDimension(DimensionTok);
         InsertDimension(OtherDimensionTok);
@@ -474,6 +578,8 @@ codeunit 98370 "Dim Corr Background Tst ori"
         GLEntry: Record "G/L Entry";
         InvoiceHeader: Record "Sales Invoice Header";
         InvoiceLine: Record "Sales Invoice Line";
+        ReceiptHeader: Record "Purch. Rcpt. Header";
+        ReceiptLine: Record "Purch. Rcpt. Line";
         AnalysisView: Record "Analysis View";
         AnalysisViewEntry: Record "Analysis View Entry";
         Correction: Record "Dimension Correction ori";
@@ -486,6 +592,10 @@ codeunit 98370 "Dim Corr Background Tst ori"
         InvoiceHeader.DeleteAll(false);
         InvoiceLine.SetFilter("Document No.", 'XDIMT*');
         InvoiceLine.DeleteAll(false);
+        ReceiptHeader.SetFilter("No.", 'XDIMT*');
+        ReceiptHeader.DeleteAll(false);
+        ReceiptLine.SetFilter("Document No.", 'XDIMT*');
+        ReceiptLine.DeleteAll(false);
         AnalysisViewEntry.SetRange("Analysis View Code", ViewTok);
         AnalysisViewEntry.DeleteAll(false);
         if AnalysisView.Get(ViewTok) then
@@ -645,6 +755,25 @@ codeunit 98370 "Dim Corr Background Tst ori"
         Line.Insert(false);
         Line."Line No." := 20000;
         Line."Dimension Set ID" := DimensionSetFor(DimensionTok, LineTwoValue, '', '');
+        Line.Insert(false);
+    end;
+
+    local procedure SeedPurchaseReceipt(DocumentNo: Text; ValueCode: Text)
+    var
+        Header: Record "Purch. Rcpt. Header";
+        Line: Record "Purch. Rcpt. Line";
+    begin
+        Header.Init();
+        Header."No." := CopyStr(DocumentNo, 1, MaxStrLen(Header."No."));
+        Header."Posting Date" := 20260115D;
+        Header."Dimension Set ID" := DimensionSetFor(DimensionTok, ValueCode, '', '');
+        Header.Insert(false);
+        Line.Init();
+        Line."Document No." := Header."No.";
+        Line."Line No." := 10000;
+        Line."Dimension Set ID" := Header."Dimension Set ID";
+        Line.Insert(false);
+        Line."Line No." := 20000;
         Line.Insert(false);
     end;
 }

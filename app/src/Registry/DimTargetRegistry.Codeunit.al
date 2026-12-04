@@ -9,6 +9,10 @@ codeunit 10076493 "Dim Target Registry ori" implements "Dim. Correction Target o
 {
     Access = Internal;
 
+    var
+        GlobalDimensionFieldTok: Label 'Global Dimension %1 Code', Locked = true;
+        ShortcutDimensionFieldTok: Label 'Shortcut Dimension %1 Code', Locked = true;
+
     /// <summary>Describes one registry target as a JSON object (names, table numbers, field names, line link).</summary>
     /// <param name="Target">The registry value to describe.</param>
     /// <returns>The descriptor; empty when the target is not known to this registry.</returns>
@@ -85,9 +89,8 @@ codeunit 10076493 "Dim Target Registry ori" implements "Dim. Correction Target o
                 Descriptor := Document(Target, 5405, 'Source No.', 5406, 'Prod. Order No.');
         end;
         if Descriptor.Contains('tableNo') then begin
-            if Target = Target::"Job WIP Entry" then begin
+            if Target = Target::"Job WIP Entry" then
                 Descriptor.Replace('postingDateField', 'WIP Posting Date');
-            end;
             if Target = Target::"Production Order" then begin
                 Descriptor.Replace('postingDateField', 'Finished Date');
                 Descriptor.Add('statusField', 'Status');
@@ -182,6 +185,41 @@ codeunit 10076493 "Dim Target Registry ori" implements "Dim. Correction Target o
         exit(TableExists(Token.AsValue().AsInteger()));
     end;
 
+    /// <summary>Returns the registry name of a supported table, as used in target. A document line table carries its document's name plus Line.</summary>
+    /// <param name="TableNo">The table number, for example from the correction log.</param>
+    /// <returns>The registry name; the table number as text when no registry value describes the table.</returns>
+    procedure NameOf(TableNo: Integer): Text
+    var
+        Target: Enum "Dim. Correction Target ori";
+        Implementation: Interface "Dim. Correction Target ori";
+        Descriptor: JsonObject;
+        Token: JsonToken;
+        Ordinal: Integer;
+    begin
+        foreach Ordinal in Enum::"Dim. Correction Target ori".Ordinals() do begin
+            Target := Enum::"Dim. Correction Target ori".FromInteger(Ordinal);
+            Implementation := Target;
+            Descriptor := Implementation.Describe(Target);
+            if Descriptor.Get('tableNo', Token) then
+                if Token.AsValue().AsInteger() = TableNo then
+                    exit(Descriptor.GetText('name'));
+            if Descriptor.Get('lineTableNo', Token) then
+                if Token.AsValue().AsInteger() = TableNo then
+                    exit(LineName(Descriptor.GetText('name')));
+        end;
+        exit(Format(TableNo));
+    end;
+
+    /// <summary>Returns the name used for the line table of a document registry value: the registry name plus Line.</summary>
+    /// <param name="Name">The registry name of the document, for example Sales Invoice.</param>
+    /// <returns>The line table name, for example Sales Invoice Line.</returns>
+    procedure LineName(Name: Text): Text
+    var
+        LineSuffixTok: Label ' Line', Locked = true;
+    begin
+        exit(Name + LineSuffixTok);
+    end;
+
     /// <summary>Lists the global and shortcut dimension code fields (Global 1-2, Shortcut 1-8) that exist on a table.</summary>
     /// <param name="TableNo">The table to inspect.</param>
     /// <param name="FieldNames">Receives the names of the dimension code fields found on the table.</param>
@@ -196,7 +234,7 @@ codeunit 10076493 "Dim Target Registry ori" implements "Dim. Correction Target o
         for Index := 1 to RecRef.FieldCount() do begin
             FieldRef := RecRef.FieldIndex(Index);
             for Number := 1 to 8 do
-                if (FieldRef.Name() = StrSubstNo('Global Dimension %1 Code', Number)) or (FieldRef.Name() = StrSubstNo('Shortcut Dimension %1 Code', Number)) then
+                if (FieldRef.Name() = StrSubstNo(GlobalDimensionFieldTok, Number)) or (FieldRef.Name() = StrSubstNo(ShortcutDimensionFieldTok, Number)) then
                     FieldNames.Add(FieldRef.Name());
         end;
         RecRef.Close();
