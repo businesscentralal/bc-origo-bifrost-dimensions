@@ -114,6 +114,11 @@ codeunit 10076501 "Dim Corr. Engine ori"
         HashInput: TextBuilder;
         HeaderSets: List of [Integer];
         RunRows: JsonArray;
+        AllowPartial: Boolean;
+        DocumentRows: Dictionary of [Text, Boolean];
+        RefusedRowIds: Dictionary of [Text, Boolean];
+        Documents: JsonArray;
+        DocumentRefused: Boolean;
         MaxRows: Integer;
         TooManyRows: Boolean;
         OwnDimensionsTok: Label 'own dimensions', Locked = true;
@@ -150,6 +155,13 @@ codeunit 10076501 "Dim Corr. Engine ori"
         NoCodeLbl: Label 'Dimension %1 must not have a value (No Code) for %2.', Comment = '%1 = dimension code, %2 = source no.; is-IS=Víddin %1 má ekki hafa gildi (Enginn kóði) fyrir %2.';
         ValuePostingNextLbl: Label 'Follow the default dimension Value Posting rule of the account or source, or change that rule.', Comment = 'is-IS=Fylgdu gildisbókunarreglu sjálfgefinnar víddar reikningsins eða uppruna, eða breyttu reglunni.';
 
+    /// <summary>Controls whether refused document siblings may be corrected.</summary>
+    /// <param name="Value">True permits partial document corrections; false is the default.</param>
+    procedure SetAllowPartial(Value: Boolean)
+    begin
+        AllowPartial := Value;
+    end;
+
     /// <summary>Computes the preview of a correction.</summary>
     /// <param name="Selection">Validated selection items: {target, entryNos} and/or {documentNo, target}.</param>
     /// <param name="Changes">Validated changes: {code, action, value}.</param>
@@ -162,6 +174,7 @@ codeunit 10076501 "Dim Corr. Engine ori"
         Text: Text;
     begin
         MaxRows := MaxRowCount;
+        HashInput.Append(Format(AllowPartial, 0, 9));
         Selection.WriteTo(Text);
         HashInput.Append(Text);
         Changes.WriteTo(Text);
@@ -264,6 +277,7 @@ codeunit 10076501 "Dim Corr. Engine ori"
                     ProcessKey(Descriptor, KeyToken.AsValue().AsText());
             exit;
         end;
+        Clear(DocumentRows);
         Clear(HeaderSets);
         Registry.ListAvailable(Targets);
         foreach Ordinal in Targets do begin
@@ -282,6 +296,36 @@ codeunit 10076501 "Dim Corr. Engine ori"
                     if not TooManyRows then
                         ProcessDocumentLedger(Descriptor, DocumentNo);
         end;
+        FinishDocument(DocumentNo);
+    end;
+
+    local procedure FinishDocument(DocumentNo: Text)
+    var
+        Document: JsonObject;
+        Refused: JsonArray;
+        Row: JsonObject;
+        Item: JsonToken;
+        KeyText: Text;
+        RowId: Text;
+    begin
+        foreach Item in Rows do begin
+            Row := Item.AsObject();
+            Row.GetObject('key').WriteTo(KeyText);
+            RowId := Row.GetText('table') + '|' + KeyText;
+            if DocumentRows.ContainsKey(RowId) and (Row.GetText('status') = 'refused') then
+                Refused.Add(Row);
+        end;
+        Document.Add('documentNo', DocumentNo);
+        Document.Add('refusedRows', Refused);
+        if (Refused.Count() > 0) and not AllowPartial then begin
+            Document.Add('status', 'refused');
+            DocumentRefused := true;
+            foreach RowId in DocumentRows.Keys() do
+                if not RefusedRowIds.ContainsKey(RowId) then
+                    RefusedRowIds.Add(RowId, true);
+        end else
+            Document.Add('status', 'ok');
+        Documents.Add(Document);
     end;
 
     local procedure GetKind(TargetName: Text): Text
@@ -436,6 +480,8 @@ codeunit 10076501 "Dim Corr. Engine ori"
         KeyValues := KeyObject(RecRef);
         KeyValues.WriteTo(KeyText);
         RowId := TableName + '|' + KeyText;
+        if not DocumentRows.ContainsKey(RowId) then
+            DocumentRows.Add(RowId, true);
         if RowIds.ContainsKey(RowId) then
             exit;
         if Rows.Count() >= MaxRows then begin
@@ -476,9 +522,16 @@ codeunit 10076501 "Dim Corr. Engine ori"
 
     /// <summary>Returns the rows with status ok of the last preview: {tableNo, table, systemId, key, oldSetId, newSetId}. Refused and skipped rows are never in it.</summary>
     /// <returns>The rows a correction may write.</returns>
-    procedure GetRunRows(): JsonArray
+    procedure GetRunRows() WritableRows: JsonArray
+    var
+        Item: JsonToken;
+        Row: JsonObject;
     begin
-        exit(RunRows);
+        foreach Item in RunRows do begin
+            Row := Item.AsObject();
+            if not RefusedRowIds.ContainsKey(Row.GetText('table') + '|' + Row.GetText('key')) then
+                WritableRows.Add(Row);
+        end;
     end;
 
     /// <summary>Returns the dimension codes the changes touch.</summary>
@@ -786,6 +839,9 @@ codeunit 10076501 "Dim Corr. Engine ori"
             SkippedCount += TotalSkipped.Get(TableName);
             RefusedCount += TotalRefused.Get(TableName);
         end;
+        Result.Add('allowPartial', AllowPartial);
+        Result.Add('documentRefused', DocumentRefused);
+        Result.Add('documents', Documents);
         Result.Add('rowCount', Rows.Count());
         Result.Add('okCount', OkCount);
         Result.Add('skippedCount', SkippedCount);

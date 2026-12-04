@@ -5,6 +5,7 @@ using Microsoft.Finance.Dimension;
 using Microsoft.Finance.GeneralLedger.Ledger;
 using Microsoft.Finance.GeneralLedger.Setup;
 using Microsoft.Sales.History;
+using Microsoft.Sales.Receivables;
 using Origo.Bifrost;
 using Origo.Bifrost.Dimensions;
 using System.TestLibraries.Security.AccessControl;
@@ -20,7 +21,9 @@ codeunit 98350 "Dim Corr Run Tst ori"
 {
     Subtype = Test;
     TestPermissions = Disabled;
-    Permissions = tabledata "User Setup" = RIMD,
+    Permissions = tabledata "Cust. Ledger Entry" = RIMD,
+                  tabledata "Default Dimension" = RIMD,
+                  tabledata "User Setup" = RIMD,
                   tabledata "G/L Entry" = RIMD,
                   tabledata "Sales Invoice Header" = RIMD,
                   tabledata "Sales Invoice Line" = RIMD,
@@ -263,6 +266,158 @@ codeunit 98350 "Dim Corr Run Tst ori"
         GlobalLanguage(SavedLanguage);
     end;
 
+    /// <summary>Issue 20 AC1: DIM-011 refuses every document in the request, with details and no correction log.</summary>
+    [Test]
+    procedure Scenario_Issue20_AC01_DocumentRefusalIsAtomic()
+    var
+        Header: Record "Sales Invoice Header";
+        Line: Record "Sales Invoice Line";
+        GLEntry: Record "G/L Entry";
+        Reply: JsonObject;
+        Detail: JsonObject;
+        EntryNo: Integer;
+        Body: Text;
+    begin
+        Initialize(100);
+        SeedIssue20Document();
+        EntryNo := SeedGLEntryTwo(DocumentTok, ValueATok, '');
+        SeedSalesInvoice('XDIMT-CLEAN', ValueATok, ValueATok, ValueATok);
+        Body := StrSubstNo('{"selection":[{"target":"G/L Entry","entryNos":[%1]},{"documentNo":"XDIMT-CLEAN"},{"documentNo":"%2"}],"changes":[{"code":"%3","action":"set","value":"%4"}]}', EntryNo, DocumentTok, DimensionTok, ValueBTok);
+        Reply := Invoke(Enum::"Message Type ori"::"Dimensions.Correction.Run", Body);
+        Detail := Reply;
+        Assert.AreEqual('PreconditionFailed', Detail.GetText('code'), Format(Reply));
+        Assert.IsTrue(StrPos(Detail.GetText('nextStep'), 'allowPartial: true') > 0, 'Partial opt-in next step');
+        Assert.IsTrue(StrPos(Format(Reply), 'Sales Invoice') > 0, 'Header identified');
+        Assert.IsTrue(StrPos(Format(Reply), 'Cust. Ledger Entry') > 0, 'Customer entry identified');
+        Assert.IsTrue(StrPos(Format(Reply), 'reason') > 0, 'Refusal reason identified');
+        Header.Get('XDIMT-CLEAN');
+        Assert.AreEqual(DimensionSetFor(DimensionTok, ValueATok, '', ''), Header."Dimension Set ID", 'Other document untouched');
+        Line.Get(DocumentTok, 10000);
+        Assert.AreEqual(Header."Dimension Set ID", Line."Dimension Set ID", 'Writable sibling untouched');
+        GLEntry.Get(EntryNo);
+        Assert.AreEqual(Header."Dimension Set ID", GLEntry."Dimension Set ID", 'Overlapping entry untouched');
+        AssertNoCorrectionLogFromThisRun();
+        Cleanup();
+    end;
+
+    /// <summary>Issue 20 AC2: explicit partial correction writes only ok rows and logs the same counts.</summary>
+    [Test]
+    procedure Scenario_Issue20_AC02_OptInWritesOkRows()
+    var
+        Header: Record "Sales Invoice Header";
+        Line: Record "Sales Invoice Line";
+        Correction: Record "Dimension Correction ori";
+        CorrectionLine: Record "Dim. Correction Line ori";
+        Reply: JsonObject;
+    begin
+        Initialize(100);
+        SeedIssue20Document();
+        SeedGLEntryTwo(DocumentTok, ValueATok, '');
+        SeedGLEntryTwo(DocumentTok, ValueATok, '');
+        SeedGLEntryTwo(DocumentTok, ValueATok, '');
+        Reply := Invoke(Enum::"Message Type ori"::"Dimensions.Correction.Run", '{' + Issue20Body() + ',"allowPartial":true}');
+        Assert.AreEqual('Success', Reply.GetText('status'), Format(Reply));
+        Assert.AreEqual(5, Reply.GetInteger('rowCount'), 'Two lines and three G/L entries');
+        Assert.AreEqual(2, Reply.GetInteger('refusedCount'), 'Header and customer entry');
+        Header.Get(DocumentTok);
+        Assert.AreEqual(DimensionSetFor(DimensionTok, ValueATok, '', ''), Header."Dimension Set ID", 'Refused header unchanged');
+        Line.Get(DocumentTok, 10000);
+        Assert.AreEqual(DimensionSetFor(DimensionTok, ValueBTok, '', ''), Line."Dimension Set ID", 'Ok line written');
+        Correction.Get(Reply.GetInteger('correctionNo'));
+        Assert.AreEqual(Correction.Status::Completed, Correction.Status, 'Completed log');
+        CorrectionLine.SetRange("Correction No.", Correction."Entry No.");
+        Assert.AreEqual(5, CorrectionLine.Count(), 'Only written rows logged');
+        Cleanup();
+    end;
+
+    /// <summary>Issue 20 AC4: entryNos header cascades retain per-row behaviour without a document verdict.</summary>
+    [Test]
+    procedure Scenario_Issue20_AC04_EntrySelectionStaysPartial()
+    var
+        Reply: JsonObject;
+    begin
+        Initialize(100);
+        SeedIssue20Document();
+        Reply := Invoke(Enum::"Message Type ori"::"Dimensions.Correction.Run", StrSubstNo('{"selection":[{"target":"Sales Invoice","entryNos":["%1"]}],"changes":[{"code":"%2","action":"set","value":"%3"}]}', DocumentTok, DimensionTok, ValueBTok));
+        Assert.AreEqual('Success', Reply.GetText('status'), Format(Reply));
+        Assert.AreEqual(2, Reply.GetInteger('rowCount'), 'Lines written');
+        Assert.AreEqual(1, Reply.GetInteger('refusedCount'), 'Header refused');
+        Cleanup();
+    end;
+
+    /// <summary>Issue 20 AC5: reject every JSON type except boolean before writing or logging.</summary>
+    [Test]
+    procedure Scenario_Issue20_AC05_InvalidPartialTypes()
+    var
+        InvalidValues: JsonArray;
+        Value: JsonToken;
+        Serialized: Text;
+        Reply: JsonObject;
+    begin
+        Initialize(100);
+        InvalidValues.ReadFrom('["true",1,null,{},[]]');
+        foreach Value in InvalidValues do begin
+            Value.WriteTo(Serialized);
+            Reply := Invoke(Enum::"Message Type ori"::"Dimensions.Correction.Run", '{' + Issue20Body() + ',"allowPartial":' + Serialized + '}');
+            Assert.AreEqual('InvalidParameterFormat', Reply.GetText('code'), Format(Reply));
+        end;
+        AssertNoCorrectionLogFromThisRun();
+        Cleanup();
+    end;
+
+    /// <summary>Issue 20 AC3: a token cannot be reused with the opposite allowPartial setting.</summary>
+    [Test]
+    procedure Scenario_Issue20_AC03_ChangedPolicyTokenRefused()
+    var
+        Preview: JsonObject;
+        Reply: JsonObject;
+    begin
+        Initialize(100);
+        SeedSalesInvoice(DocumentTok, ValueATok, ValueATok, ValueATok);
+        Preview := Invoke(Enum::"Message Type ori"::"Dimensions.Correction.Preview", '{' + Issue20Body() + '}');
+        Reply := Invoke(Enum::"Message Type ori"::"Dimensions.Correction.Run", '{' + Issue20Body() + ',"allowPartial":true,"previewToken":"' + Preview.GetText('previewToken') + '"}');
+        Assert.AreEqual('PreconditionFailed', Reply.GetText('code'), Format(Reply));
+        Preview := Invoke(Enum::"Message Type ori"::"Dimensions.Correction.Preview", '{' + Issue20Body() + ',"allowPartial":true}');
+        Reply := Invoke(Enum::"Message Type ori"::"Dimensions.Correction.Run", '{' + Issue20Body() + ',"previewToken":"' + Preview.GetText('previewToken') + '"}');
+        Assert.AreEqual('PreconditionFailed', Reply.GetText('code'), Format(Reply));
+        AssertNoCorrectionLogFromThisRun();
+        Cleanup();
+    end;
+
+    local procedure SeedIssue20Document()
+    var
+        Header: Record "Sales Invoice Header";
+        CustEntry: Record "Cust. Ledger Entry";
+        DefaultDimension: Record "Default Dimension";
+    begin
+        SeedSalesInvoice(DocumentTok, ValueATok, ValueATok, ValueATok);
+        Header.Get(DocumentTok);
+        Header."Sell-to Customer No." := 'XDIMT-C';
+        Header.Modify(false);
+        CustEntry.Init();
+        if CustEntry.FindLast() then
+            CustEntry."Entry No." += 1
+        else
+            CustEntry."Entry No." := 1;
+        CustEntry."Customer No." := 'XDIMT-C';
+        CustEntry."Document No." := DocumentTok;
+        CustEntry."Posting Date" := 20260115D;
+        CustEntry."Dimension Set ID" := DimensionSetFor(DimensionTok, ValueATok, '', '');
+        CustEntry.Insert(false);
+        DefaultDimension.Init();
+        DefaultDimension."Table ID" := 18;
+        DefaultDimension."No." := 'XDIMT-C';
+        DefaultDimension."Dimension Code" := DimensionTok;
+        DefaultDimension."Dimension Value Code" := ValueATok;
+        DefaultDimension."Value Posting" := DefaultDimension."Value Posting"::"Same Code";
+        DefaultDimension.Insert(false);
+    end;
+
+    local procedure Issue20Body(): Text
+    begin
+        exit(StrSubstNo('"selection":[{"documentNo":"%1"}],"changes":[{"code":"%2","action":"set","value":"%3"}]', DocumentTok, DimensionTok, ValueBTok));
+    end;
+
     /// <summary>#21 AC1: closing the period after Preview prevents Run from writing the row or a correction log.</summary>
     [Test]
     procedure Scenario_21_AC01_ClosedPeriodRunWritesNothing()
@@ -377,6 +532,8 @@ codeunit 98350 "Dim Corr Run Tst ori"
 
     local procedure Cleanup()
     var
+        CustEntry: Record "Cust. Ledger Entry";
+        DefaultDimension: Record "Default Dimension";
         GLEntry: Record "G/L Entry";
         InvoiceHeader: Record "Sales Invoice Header";
         InvoiceLine: Record "Sales Invoice Line";
@@ -386,6 +543,11 @@ codeunit 98350 "Dim Corr Run Tst ori"
         CorrectionLine: Record "Dim. Correction Line ori";
         GeneralLedgerSetup: Record "General Ledger Setup";
     begin
+        CustEntry.SetFilter("Document No.", 'XDIMT*');
+        CustEntry.DeleteAll(false);
+        DefaultDimension.SetRange("Table ID", 18);
+        DefaultDimension.SetRange("No.", 'XDIMT-C');
+        DefaultDimension.DeleteAll(false);
         GLEntry.SetFilter("Document No.", 'XDIMT*');
         GLEntry.DeleteAll(false);
         InvoiceHeader.SetFilter("No.", 'XDIMT*');

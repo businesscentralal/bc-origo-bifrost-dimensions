@@ -171,6 +171,12 @@
           <note from="Developer" annotates="general" priority="2">%1 = batch number, %2 = the error; is-IS=Bakgrunnsleiðréttingin stöðvaðist í lotu %1: %2</note>
           <note from="Xliff Generator" annotates="general" priority="3">Codeunit Dim Corr Background ori - NamedType BatchFailedLbl</note>
         </trans-unit>
+        <trans-unit id="Codeunit 3072885170 - NamedType 2686189501" size-unit="char" translate="yes" xml:space="preserve">
+          <source>A document is refused. Nothing was written. Fix the refused rows, or submit a new request with allowPartial: true. Refused rows: %1</source>
+          <target>Skjali er hafnað. Ekkert var skrifað. Lagaðu línurnar sem var hafnað eða sendu nýja beiðni með allowPartial: true. Línur sem var hafnað: %1</target>
+          <note from="Developer" annotates="general" priority="2">%1 = document verdicts; is-IS=Skjali er hafnað. Ekkert var skrifað. Lagaðu línurnar sem var hafnað eða sendu nýja beiðni með allowPartial: true. Línur sem var hafnað: %1</note>
+          <note from="Xliff Generator" annotates="general" priority="3">Codeunit Dim Corr Background ori - NamedType DocumentRefusedLbl</note>
+        </trans-unit>
         <trans-unit id="Codeunit 3072885170 - NamedType 2291302137" size-unit="char" translate="yes" xml:space="preserve">
           <source>The stored request of the correction is missing.</source>
           <target>Vistuð beiðni leiðréttingarinnar vantar.</target>
@@ -226,9 +232,9 @@
           <note from="Xliff Generator" annotates="general" priority="3">Codeunit Dim Corr Preview Impl ori - NamedType FormatLbl</note>
         </trans-unit>
         <trans-unit id="Codeunit 234602278 - NamedType 4063910082" size-unit="char" translate="yes" xml:space="preserve">
-          <source>Send arrays for selection and changes, text for reason and a whole number for maxRows.</source>
-          <target>Sendu fylki fyrir selection og changes, texta fyrir reason og heiltölu fyrir maxRows.</target>
-          <note from="Developer" annotates="general" priority="2">is-IS=Sendu fylki fyrir selection og changes, texta fyrir reason og heiltölu fyrir maxRows.</note>
+          <source>Send arrays for selection and changes, text for reason, a whole number for maxRows and a boolean for allowPartial.</source>
+          <target>Sendu fylki fyrir selection og changes, texta fyrir reason, heiltölu fyrir maxRows og boole-gildi fyrir allowPartial.</target>
+          <note from="Developer" annotates="general" priority="2">is-IS=Sendu fylki fyrir selection og changes, texta fyrir reason, heiltölu fyrir maxRows og boole-gildi fyrir allowPartial.</note>
           <note from="Xliff Generator" annotates="general" priority="3">Codeunit Dim Corr Preview Impl ori - NamedType FormatNextLbl</note>
         </trans-unit>
         <trans-unit id="Codeunit 234602278 - NamedType 1290244428" size-unit="char" translate="yes" xml:space="preserve">
@@ -254,6 +260,18 @@
           <target>Sendist á POST /queues. Engu er leiðrétt: aðeins víddarsett geta orðið til. Val á hausi dreifist á línur hans og, við val á documentNo, á færslur skjalsins, aðeins þar sem víddarsettið er það sama og upprunalegt sett hauss; aðrar eru sniðgengnar með ástæðunni "own dimensions". reason er skylda ef uppsetningin krefst þess (Dimensions.Setup.Get). previewToken er hakk af valinu, breytingunum og víddarsetti hverrar línu og rennur út eftir 30 mínútur; yfir maxRows (sjálfgefið 5000) er kallinu hafnað.</target>
           <note from="Developer" annotates="general" priority="2">is-IS=Sendist á POST /queues. Engu er leiðrétt: aðeins víddarsett geta orðið til. Val á hausi dreifist á línur hans og, við val á documentNo, á færslur skjalsins, aðeins þar sem víddarsettið er það sama og upprunalegt sett hauss; aðrar eru sniðgengnar með ástæðunni "own dimensions". reason er skylda ef uppsetningin krefst þess (Dimensions.Setup.Get). previewToken er hakk af valinu, breytingunum og víddarsetti hverrar línu og rennur út eftir 30 mínútur; yfir maxRows (sjálfgefið 5000) er kallinu hafnað.</note>
           <note from="Xliff Generator" annotates="general" priority="3">Codeunit Dim Corr Preview Impl ori - NamedType NotesLbl</note>
+        </trans-unit>
+        <trans-unit id="Codeunit 234602278 - NamedType 322726822" size-unit="char" translate="yes" xml:space="preserve">
+          <source>For documentNo selections, any refused row refuses the whole document by default. Preview returns documentRefused and documents with status and refusedRows (table, key, reason). Run returns PreconditionFailed before writing or logging any document in the request. Fix the cause, or send allowPartial: true to write only ok rows. Send the same allowPartial in Preview and Run: it is part of previewToken. entryNos selections keep per-row behaviour. The same validation runs before scheduling and before background writes.</source>
+          <target>Við val eftir documentNo er öllu skjalinu sjálfgefið hafnað ef einhverri línu er hafnað. Preview skilar documentRefused og documents með status og refusedRows (tafla, lykill, ástæða). Run skilar PreconditionFailed áður en nokkurt skjal í beiðninni er skrifað eða skráð. Lagaðu orsökina eða sendu allowPartial: true til að skrifa aðeins samþykktar línur. Sendu sama allowPartial í Preview og Run: það er hluti af previewToken. Val eftir entryNos heldur hegðun fyrir hverja línu. Sama athugun fer fram fyrir tímasetningu og áður en skrifað er í bakgrunni.</target>
+          <note from="Developer" annotates="general" priority="2">is-IS=Við val eftir documentNo er öllu skjalinu sjálfgefið hafnað ef einhverri línu er hafnað. Preview skilar documentRefused og documents með status og refusedRows (tafla, lykill, ástæða). Run skilar PreconditionFailed áður en nokkurt skjal í beiðninni er skrifað eða skráð. Lagaðu orsökina eða sendu allowPartial: true til að skrifa aðeins samþykktar línur. Sendu sama allowPartial í Preview og Run: það er hluti af previewToken. Val eftir entryNos heldur hegðun fyrir hverja línu. Sama athugun fer fram fyrir tímasetningu og áður en skrifað er í bakgrunni.</note>
+          <note from="Xliff Generator" annotates="general" priority="3">Codeunit Dim Corr Preview Impl ori - NamedType PartialNotesLbl</note>
+        </trans-unit>
+        <trans-unit id="Codeunit 234602278 - NamedType 1409697100" size-unit="char" translate="yes" xml:space="preserve">
+          <source>Default false. A documentNo selection is refused as a whole when any row is refused. Set true to write only the ok rows. entryNos selections keep per-row behaviour.</source>
+          <target>Sjálfgefið false. Vali eftir documentNo er hafnað í heild ef einhverri línu er hafnað. Settu true til að skrifa aðeins samþykktar línur. Val eftir entryNos heldur hegðun fyrir hverja línu.</target>
+          <note from="Developer" annotates="general" priority="2">is-IS=Sjálfgefið false. Vali eftir documentNo er hafnað í heild ef einhverri línu er hafnað. Settu true til að skrifa aðeins samþykktar línur. Val eftir entryNos heldur hegðun fyrir hverja línu.</note>
+          <note from="Xliff Generator" annotates="general" priority="3">Codeunit Dim Corr Preview Impl ori - NamedType PartialParameterLbl</note>
         </trans-unit>
         <trans-unit id="Codeunit 234602278 - NamedType 2233926248" size-unit="char" translate="yes" xml:space="preserve">
           <source>Rows with a non-empty posting date outside the allowed posting period are refused (PostingDateClosed in Preview; PreconditionFailed for Undo). Allow Posting From and Allow Posting To in General Ledger Setup define the inclusive range. If either bound is set for the current user in User Setup, that user range replaces the company range; an empty bound is open. Run recomputes this check, including background runs. Undo refuses the entire correction without writing if any logged row is outside the period. The refusal names the date, range and setup source. Open the period in General Ledger Setup or change the user range in User Setup before retrying, or correct only rows inside the period.</source>
@@ -321,6 +339,18 @@
           <note from="Developer" annotates="general" priority="2">is-IS=Framkvæmir forskoðaða víddaleiðréttingu á bókuðum færslum og skjölum og skráir hana í leiðréttingarskrána. Stórar keyrast í bakgrunni. Hægt að afturkalla.</note>
           <note from="Xliff Generator" annotates="general" priority="3">Codeunit Dim Corr Run Impl ori - NamedType DescriptionLbl</note>
         </trans-unit>
+        <trans-unit id="Codeunit 346385187 - NamedType 2686189501" size-unit="char" translate="yes" xml:space="preserve">
+          <source>The request contains a refused document. Nothing was written. Refused rows (table, key, reason): %1</source>
+          <target>Beiðnin inniheldur skjal sem var hafnað. Ekkert var skrifað. Línur sem var hafnað (tafla, lykill, ástæða): %1</target>
+          <note from="Developer" annotates="general" priority="2">%1 = document verdicts with refused rows; is-IS=Beiðnin inniheldur skjal sem var hafnað. Ekkert var skrifað. Línur sem var hafnað (tafla, lykill, ástæða): %1</note>
+          <note from="Xliff Generator" annotates="general" priority="3">Codeunit Dim Corr Run Impl ori - NamedType DocumentRefusedLbl</note>
+        </trans-unit>
+        <trans-unit id="Codeunit 346385187 - NamedType 3909391976" size-unit="char" translate="yes" xml:space="preserve">
+          <source>Fix the cause and preview again, or send allowPartial: true to write only the ok rows.</source>
+          <target>Lagaðu orsökina og forskoðaðu aftur, eða sendu allowPartial: true til að skrifa aðeins samþykktar línur.</target>
+          <note from="Developer" annotates="general" priority="2">is-IS=Lagaðu orsökina og forskoðaðu aftur, eða sendu allowPartial: true til að skrifa aðeins samþykktar línur.</note>
+          <note from="Xliff Generator" annotates="general" priority="3">Codeunit Dim Corr Run Impl ori - NamedType DocumentRefusedNextLbl</note>
+        </trans-unit>
         <trans-unit id="Codeunit 346385187 - NamedType 1290244428" size-unit="char" translate="yes" xml:space="preserve">
           <source>dimension correction, run correction, apply dimension change, correct dimensions, change department, correction log, posted documents, analysis views</source>
           <target>víddaleiðrétting, framkvæma leiðréttingu, breyta víddum, leiðrétta víddir, breyta deild, leiðréttingarskrá, bókuð skjöl, greiningarsýnir</target>
@@ -356,6 +386,18 @@
           <target>forskoðaðu aftur og breyttu valinu eða breytingunum</target>
           <note from="Developer" annotates="general" priority="2">is-IS=forskoðaðu aftur og breyttu valinu eða breytingunum</note>
           <note from="Xliff Generator" annotates="general" priority="3">Codeunit Dim Corr Run Impl ori - NamedType NothingNextLbl</note>
+        </trans-unit>
+        <trans-unit id="Codeunit 346385187 - NamedType 322726822" size-unit="char" translate="yes" xml:space="preserve">
+          <source>For documentNo selections, any refused row refuses the whole document by default. Preview returns documentRefused and documents with status and refusedRows (table, key, reason). Run returns PreconditionFailed before writing or logging any document in the request. Fix the cause, or send allowPartial: true to write only ok rows. Send the same allowPartial in Preview and Run: it is part of previewToken. entryNos selections keep per-row behaviour. The same validation runs before scheduling and before background writes.</source>
+          <target>Við val eftir documentNo er öllu skjalinu sjálfgefið hafnað ef einhverri línu er hafnað. Preview skilar documentRefused og documents með status og refusedRows (tafla, lykill, ástæða). Run skilar PreconditionFailed áður en nokkurt skjal í beiðninni er skrifað eða skráð. Lagaðu orsökina eða sendu allowPartial: true til að skrifa aðeins samþykktar línur. Sendu sama allowPartial í Preview og Run: það er hluti af previewToken. Val eftir entryNos heldur hegðun fyrir hverja línu. Sama athugun fer fram fyrir tímasetningu og áður en skrifað er í bakgrunni.</target>
+          <note from="Developer" annotates="general" priority="2">is-IS=Við val eftir documentNo er öllu skjalinu sjálfgefið hafnað ef einhverri línu er hafnað. Preview skilar documentRefused og documents með status og refusedRows (tafla, lykill, ástæða). Run skilar PreconditionFailed áður en nokkurt skjal í beiðninni er skrifað eða skráð. Lagaðu orsökina eða sendu allowPartial: true til að skrifa aðeins samþykktar línur. Sendu sama allowPartial í Preview og Run: það er hluti af previewToken. Val eftir entryNos heldur hegðun fyrir hverja línu. Sama athugun fer fram fyrir tímasetningu og áður en skrifað er í bakgrunni.</note>
+          <note from="Xliff Generator" annotates="general" priority="3">Codeunit Dim Corr Run Impl ori - NamedType PartialNotesLbl</note>
+        </trans-unit>
+        <trans-unit id="Codeunit 346385187 - NamedType 1409697100" size-unit="char" translate="yes" xml:space="preserve">
+          <source>Default false. A documentNo selection is refused as a whole when any row is refused. Set true to write only the ok rows. entryNos selections keep per-row behaviour.</source>
+          <target>Sjálfgefið false. Vali eftir documentNo er hafnað í heild ef einhverri línu er hafnað. Settu true til að skrifa aðeins samþykktar línur. Val eftir entryNos heldur hegðun fyrir hverja línu.</target>
+          <note from="Developer" annotates="general" priority="2">is-IS=Sjálfgefið false. Vali eftir documentNo er hafnað í heild ef einhverri línu er hafnað. Settu true til að skrifa aðeins samþykktar línur. Val eftir entryNos heldur hegðun fyrir hverja línu.</note>
+          <note from="Xliff Generator" annotates="general" priority="3">Codeunit Dim Corr Run Impl ori - NamedType PartialParameterLbl</note>
         </trans-unit>
         <trans-unit id="Codeunit 346385187 - NamedType 2233926248" size-unit="char" translate="yes" xml:space="preserve">
           <source>Rows with a non-empty posting date outside the allowed posting period are refused (PostingDateClosed in Preview; PreconditionFailed for Undo). Allow Posting From and Allow Posting To in General Ledger Setup define the inclusive range. If either bound is set for the current user in User Setup, that user range replaces the company range; an empty bound is open. Run recomputes this check, including background runs. Undo refuses the entire correction without writing if any logged row is outside the period. The refusal names the date, range and setup source. Open the period in General Ledger Setup or change the user range in User Setup before retrying, or correct only rows inside the period.</source>

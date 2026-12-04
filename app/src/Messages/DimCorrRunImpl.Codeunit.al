@@ -16,6 +16,10 @@ codeunit 10076513 "Dim Corr Run Impl ori" implements "Msg Interface ori", "Msg D
 
     var
         Registry: Codeunit "Dim Target Registry ori";
+        PartialParameterLbl: Label 'Default false. A documentNo selection is refused as a whole when any row is refused. Set true to write only the ok rows. entryNos selections keep per-row behaviour.', Comment = 'is-IS=Sjálfgefið false. Vali eftir documentNo er hafnað í heild ef einhverri línu er hafnað. Settu true til að skrifa aðeins samþykktar línur. Val eftir entryNos heldur hegðun fyrir hverja línu.';
+        PartialNotesLbl: Label 'For documentNo selections, any refused row refuses the whole document by default. Preview returns documentRefused and documents with status and refusedRows (table, key, reason). Run returns PreconditionFailed before writing or logging any document in the request. Fix the cause, or send allowPartial: true to write only ok rows. Send the same allowPartial in Preview and Run: it is part of previewToken. entryNos selections keep per-row behaviour. The same validation runs before scheduling and before background writes.', Comment = 'is-IS=Við val eftir documentNo er öllu skjalinu sjálfgefið hafnað ef einhverri línu er hafnað. Preview skilar documentRefused og documents með status og refusedRows (tafla, lykill, ástæða). Run skilar PreconditionFailed áður en nokkurt skjal í beiðninni er skrifað eða skráð. Lagaðu orsökina eða sendu allowPartial: true til að skrifa aðeins samþykktar línur. Sendu sama allowPartial í Preview og Run: það er hluti af previewToken. Val eftir entryNos heldur hegðun fyrir hverja línu. Sama athugun fer fram fyrir tímasetningu og áður en skrifað er í bakgrunni.';
+        DocumentRefusedLbl: Label 'The request contains a refused document. Nothing was written. Refused rows (table, key, reason): %1', Comment = '%1 = document verdicts with refused rows; is-IS=Beiðnin inniheldur skjal sem var hafnað. Ekkert var skrifað. Línur sem var hafnað (tafla, lykill, ástæða): %1';
+        DocumentRefusedNextLbl: Label 'Fix the cause and preview again, or send allowPartial: true to write only the ok rows.', Comment = 'is-IS=Lagaðu orsökina og forskoðaðu aftur, eða sendu allowPartial: true til að skrifa aðeins samþykktar línur.';
         DescriptionLbl: Label 'Applies a previewed dimension correction to posted entries and documents and records it in the correction log. Large ones run in the background. Undoable.', MaxLength = 250, Comment = 'is-IS=Framkvæmir forskoðaða víddaleiðréttingu á bókuðum færslum og skjölum og skráir hana í leiðréttingarskrána. Stórar keyrast í bakgrunni. Hægt að afturkalla.';
         KeywordsLbl: Label 'dimension correction, run correction, apply dimension change, correct dimensions, change department, correction log, posted documents, analysis views', Comment = 'is-IS=víddaleiðrétting, framkvæma leiðréttingu, breyta víddum, leiðrétta víddir, breyta deild, leiðréttingarskrá, bókuð skjöl, greiningarsýnir';
         PostingPeriodNotesLbl: Label 'Rows with a non-empty posting date outside the allowed posting period are refused (PostingDateClosed in Preview; PreconditionFailed for Undo). Allow Posting From and Allow Posting To in General Ledger Setup define the inclusive range. If either bound is set for the current user in User Setup, that user range replaces the company range; an empty bound is open. Run recomputes this check, including background runs. Undo refuses the entire correction without writing if any logged row is outside the period. The refusal names the date, range and setup source. Open the period in General Ledger Setup or change the user range in User Setup before retrying, or correct only rows inside the period.', Comment = 'is-IS=Línum með bókunardagsetningu utan leyfilegs bókunartímabils er hafnað (PostingDateClosed í Preview; PreconditionFailed við afturköllun). Leyfa bókun frá og Leyfa bókun til í Uppsetning fjárhags skilgreina tímabilið með báðum endadögum. Ef annað hvort mark er sett fyrir núverandi notanda í Uppsetning notanda kemur tímabil notandans í stað tímabils fyrirtækisins; tómt mark er opið. Run endurmetur þessa athugun, einnig í bakgrunnskeyrslum. Afturköllun hafnar allri leiðréttingunni án breytinga ef einhver skráð lína er utan tímabilsins. Synjunin nefnir dagsetningu, tímabil og uppruna uppsetningar. Opnaðu tímabilið í Uppsetning fjárhags eða breyttu tímabili notandans í Uppsetning notanda áður en þú reynir aftur, eða leiðréttu aðeins línur innan tímabilsins.';
@@ -101,6 +105,7 @@ codeunit 10076513 "Dim Corr Run Impl ori" implements "Msg Interface ori", "Msg D
         Reason: Text;
         SentToken: Text;
         OkCount: Integer;
+        RefusedDetails: Text;
     begin
         if not PreviewImpl.ReadRequest(Argument) then
             exit;
@@ -111,12 +116,18 @@ codeunit 10076513 "Dim Corr Run Impl ori" implements "Msg Interface ori", "Msg D
                 Argument.RespondWithError(Enum::"Bifrost Error Code ori"::InvalidParameterFormat, TokenFormatLbl, 'previewToken', '', '', TokenFormatNextLbl);
                 exit;
             end;
+        Engine.SetAllowPartial(PreviewImpl.GetAllowPartial());
         if not Engine.Preview(Selection, Changes, 100000, Preview) then begin
             Argument.RespondWithError(Enum::"Bifrost Error Code ori"::InvalidParameter, StrSubstNo(TooManyLbl, 100000), 'selection', '', '', TooManyNextLbl);
             exit;
         end;
         if (SentToken <> '') and (SentToken <> Preview.GetText('previewToken')) then begin
             Argument.RespondWithError(Enum::"Bifrost Error Code ori"::PreconditionFailed, StaleLbl, 'previewToken', '', '', PreviewAgainLbl);
+            exit;
+        end;
+        if Preview.GetBoolean('documentRefused') then begin
+            Preview.GetArray('documents').WriteTo(RefusedDetails);
+            Argument.RespondWithError(Enum::"Bifrost Error Code ori"::PreconditionFailed, StrSubstNo(DocumentRefusedLbl, RefusedDetails), 'selection', '', '', DocumentRefusedNextLbl);
             exit;
         end;
         OkCount := Preview.GetInteger('okCount');
@@ -153,6 +164,7 @@ codeunit 10076513 "Dim Corr Run Impl ori" implements "Msg Interface ori", "Msg D
             end;
         Request.Add('selection', Selection);
         Request.Add('changes', Changes);
+        Request.Add('allowPartial', Preview.GetBoolean('allowPartial'));
         Request.Add('previewToken', Preview.GetText('previewToken'));
         Correction.Init();
         Correction.Status := Correction.Status::Running;
@@ -260,6 +272,7 @@ codeunit 10076513 "Dim Corr Run Impl ori" implements "Msg Interface ori", "Msg D
         Contracts: Codeunit "Msg Contract Mgt ori";
     begin
         Parameters.Add(Contracts.Parameter('selection', 'array', true, 'The same selection as Dimensions.Correction.Preview: array of {target, entryNos} and/or {documentNo, target}. Registry names: ' + Registry.ValidNames() + '.'));
+        Parameters.Add(Contracts.Parameter('allowPartial', 'boolean', false, PartialParameterLbl));
         Parameters.Add(Contracts.Parameter('changes', 'array', true, 'The same changes as the preview: array of {code, action, value}; action "set" or "remove".'));
         Parameters.Add(Contracts.Parameter('reason', 'string', false, 'Why the correction is made; stored in the correction log. Required when the setup has requireReason true (Dimensions.Setup.Get).'));
         Parameters.Add(Contracts.Parameter('previewToken', 'string', false, 'The previewToken from Dimensions.Correction.Preview. When sent, the preview is recomputed and the run is refused with PreconditionFailed if it no longer matches.'));
@@ -302,7 +315,8 @@ codeunit 10076513 "Dim Corr Run Impl ori" implements "Msg Interface ori", "Msg D
     begin
         Errors.Add(Contracts.ErrorEntry(Enum::"Bifrost Error Code ori"::MissingParameter, 'selection or changes is missing, or reason is missing while the setup requires it.', 'Send the missing parameter; read requireReason with Dimensions.Setup.Get.'));
         Errors.Add(Contracts.ErrorEntry(Enum::"Bifrost Error Code ori"::InvalidParameter, 'Unknown target, a selection item or change without the needed fields, or an unknown action.', 'Follow the parameters chapter; nothing was corrected.'));
-        Errors.Add(Contracts.ErrorEntry(Enum::"Bifrost Error Code ori"::InvalidParameterFormat, 'A parameter has the wrong type.', 'Send arrays and text as described.'));
+        Errors.Add(Contracts.ErrorEntry(Enum::"Bifrost Error Code ori"::InvalidParameterFormat, 'A parameter has the wrong type.', 'Send arrays and text as described; allowPartial must be a JSON boolean.'));
+        Errors.Add(Contracts.ErrorEntry(Enum::"Bifrost Error Code ori"::PreconditionFailed, PartialNotesLbl, DocumentRefusedNextLbl));
         Errors.Add(Contracts.ErrorEntry(Enum::"Bifrost Error Code ori"::PreconditionFailed, 'The previewToken is stale (nextStep "preview again"), no row can be corrected (including posting dates outside the allowed period), or a background run is needed but background tasks cannot be created.', 'Preview again or narrow the selection.'));
         Errors.Add(Contracts.ErrorEntry(Enum::"Bifrost Error Code ori"::BusinessCentralError, 'A row failed while writing; the message names the table and key. At or below backgroundThreshold, everything is rolled back and no log entry remains. Above the threshold, Dimensions.Correction.Get reports status Failed with the error; completed batches and their log lines remain.', 'For a synchronous failure, fix or leave out the named row and preview again. For a failed background correction, inspect its recorded lines before retrying; completed batches have already changed those rows.'));
         exit(true);
@@ -365,7 +379,7 @@ codeunit 10076513 "Dim Corr Run Impl ori" implements "Msg Interface ori", "Msg D
     /// <returns>True.</returns>
     procedure GetOverview(var Overview: Text): Boolean
     begin
-        Overview := DescriptionLbl;
+        Overview := DescriptionLbl + ' ' + PartialNotesLbl;
         exit(true);
     end;
 
@@ -374,7 +388,7 @@ codeunit 10076513 "Dim Corr Run Impl ori" implements "Msg Interface ori", "Msg D
     /// <returns>True.</returns>
     procedure GetNotes(var Notes: Text): Boolean
     begin
-        Notes := NotesLbl + ' ' + PostingPeriodNotesLbl;
+        Notes := NotesLbl + ' ' + PartialNotesLbl + ' ' + PostingPeriodNotesLbl;
         exit(true);
     end;
 }

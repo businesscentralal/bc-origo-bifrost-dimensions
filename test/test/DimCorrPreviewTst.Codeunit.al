@@ -403,6 +403,90 @@ codeunit 98330 "Dim Corr Preview Tst ori"
         Assert.AreEqual('ok', RowStatus(Reply, 'G/L Entry', 'Entry No.', Format(EntryNo)), 'Entry with the header set');
     end;
 
+    /// <summary>Issue 20 AC3: document verdicts, overlapping rows and tokens agree with the Run policy.</summary>
+    [Test]
+    procedure Scenario_Issue20_AC03_VerdictAndToken()
+    var
+        Preview: JsonObject;
+        PartialPreview: JsonObject;
+        ExplicitDefault: JsonObject;
+        Row: JsonObject;
+        Item: JsonToken;
+        Body: Text;
+        Engine: Codeunit "Dim Corr. Engine ori";
+        Selection: JsonArray;
+        Changes: JsonArray;
+        Request: JsonObject;
+    begin
+        Initialize(false);
+        SeedIssue20Document();
+        Body := Issue20Body();
+        Preview := Invoke('{' + Body + '}');
+        Assert.IsTrue(Preview.GetBoolean('documentRefused'), 'Default whole document refusal');
+        Assert.AreEqual('refused', Preview.GetArray('documents').GetObject(0).GetText('status'), 'Document verdict');
+        Assert.AreEqual(2, Preview.GetArray('documents').GetObject(0).GetArray('refusedRows').Count(), 'Both refused siblings');
+        foreach Item in Preview.GetArray('documents').GetObject(0).GetArray('refusedRows') do begin
+            Row := Item.AsObject();
+            Assert.AreNotEqual('', Row.GetText('table'), 'Table');
+            Assert.IsTrue(Row.Contains('key'), 'Key');
+            Assert.AreNotEqual('', Row.GetText('reason'), 'Reason');
+        end;
+        PartialPreview := Invoke('{' + Body + ',"allowPartial":true}');
+        Assert.IsFalse(PartialPreview.GetBoolean('documentRefused'), 'Opt-in permits partial write');
+        Assert.AreEqual('ok', PartialPreview.GetArray('documents').GetObject(0).GetText('status'), 'Opt-in document verdict');
+        Assert.AreNotEqual(Preview.GetText('previewToken'), PartialPreview.GetText('previewToken'), 'Policy is in token');
+        ExplicitDefault := Invoke('{' + Body + ',"allowPartial":false}');
+        Assert.AreEqual(Preview.GetText('previewToken'), ExplicitDefault.GetText('previewToken'), 'Omitted equals false');
+        Request.ReadFrom('{' + Body + '}');
+        Selection := Request.GetArray('selection');
+        Changes := Request.GetArray('changes');
+        // The engine takes normalized changes, including an empty value for remove.
+        Assert.IsTrue(Engine.Preview(Selection, Changes, 1000, Request), 'Engine preview');
+        Assert.AreEqual(0, Engine.GetRunRows().Count(), 'No writable sibling escapes a refused document');
+    end;
+
+    /// <summary>Issue 20 AC5: Preview validates allowPartial with the shared strict boolean parser.</summary>
+    [Test]
+    procedure Scenario_Issue20_AC05_InvalidPartialType()
+    begin
+        Initialize(false);
+        AssertRefusal(Invoke('{' + Issue20Body() + ',"allowPartial":"false"}'), 'InvalidParameterFormat');
+    end;
+
+    local procedure SeedIssue20Document()
+    var
+        Header: Record "Sales Invoice Header";
+        CustEntry: Record "Cust. Ledger Entry";
+        DefaultDimension: Record "Default Dimension";
+    begin
+        SeedSalesInvoice(DocumentTok, ValueATok, ValueATok, ValueATok);
+        Header.Get(DocumentTok);
+        Header."Sell-to Customer No." := 'XDIMT-C';
+        Header.Modify(false);
+        CustEntry.Init();
+        if CustEntry.FindLast() then
+            CustEntry."Entry No." += 1
+        else
+            CustEntry."Entry No." := 1;
+        CustEntry."Customer No." := 'XDIMT-C';
+        CustEntry."Document No." := DocumentTok;
+        CustEntry."Posting Date" := 20260115D;
+        CustEntry."Dimension Set ID" := DimensionSetFor(DimensionTok, ValueATok, '', '');
+        CustEntry.Insert(false);
+        DefaultDimension.Init();
+        DefaultDimension."Table ID" := 18;
+        DefaultDimension."No." := 'XDIMT-C';
+        DefaultDimension."Dimension Code" := DimensionTok;
+        DefaultDimension."Dimension Value Code" := ValueATok;
+        DefaultDimension."Value Posting" := DefaultDimension."Value Posting"::"Same Code";
+        DefaultDimension.Insert(false);
+    end;
+
+    local procedure Issue20Body(): Text
+    begin
+        exit(StrSubstNo('"selection":[{"documentNo":"%1"}],"changes":[{"code":"%2","action":"set","value":"%3"}]', DocumentTok, DimensionTok, ValueBTok));
+    end;
+
     /// <summary>#21 AC1/AC5/AC7: both closed sides refuse with localized date, range, source and a recovery instruction.</summary>
     [Test]
     procedure Scenario_21_AC01_ClosedPeriodRefusesBothSides()
