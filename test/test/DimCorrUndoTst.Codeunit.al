@@ -227,7 +227,13 @@ codeunit 98380 "Dim Corr Undo Tst ori"
     begin
         // [GIVEN] An entry with an empty dimension set, corrected to XDIMV = XVA, then XDIMV is put on the Bifrost blocked list
         Initialize();
+        // A preceding dimensioned entry must not leak into the empty-set fixture via FindLast.
+        SeedGLEntry(DocumentTok + '-PREV', ValueBTok);
         EntryNo := SeedGLEntryWithoutDimensions(DocumentTok);
+        GLEntry.Get(EntryNo);
+        Assert.AreEqual(0, GLEntry."Dimension Set ID", 'Fixture starts with an empty dimension set');
+        Assert.AreEqual('', GLEntry."Global Dimension 1 Code", 'Fixture starts without global dimension 1');
+        Assert.AreEqual('', GLEntry."Global Dimension 2 Code", 'Fixture starts without global dimension 2');
         CorrectionNo := RunEntryCorrection(EntryNo, ValueATok);
         GLEntry.Get(EntryNo);
         CorrectedSetId := GLEntry."Dimension Set ID";
@@ -238,6 +244,7 @@ codeunit 98380 "Dim Corr Undo Tst ori"
         // [THEN] PreconditionFailed naming the dimension and the list, not the old set; nextStep names Dimensions.Setup.Set
         Assert.AreEqual('PreconditionFailed', Reply.GetText('code'), Format(Reply));
         Assert.IsTrue(StrPos(Reply.GetText('error'), DimensionTok) > 0, 'Names the dimension: ' + Format(Reply));
+        Assert.IsTrue(StrPos(Reply.GetText('error'), 'The undo changes dimension') > 0, 'Explains the blocked-list finding: ' + Format(Reply));
         Assert.IsTrue(StrPos(Reply.GetText('error'), '(bifrost)') > 0, 'Names the list: ' + Format(Reply));
         Assert.AreEqual(0, StrPos(Reply.GetText('error'), 'old dimension set'), 'Does not blame the old set: ' + Format(Reply));
         Assert.AreEqual(0, StrPos(Reply.GetText('error'), 'Gamla víddarsettið'), 'Does not blame the old set (is-IS): ' + Format(Reply));
@@ -687,11 +694,12 @@ codeunit 98380 "Dim Corr Undo Tst ori"
     var
         GLEntry: Record "G/L Entry";
     begin
-        GLEntry.Init();
         if GLEntry.FindLast() then
             GLEntry."Entry No." += 1
         else
             GLEntry."Entry No." := 1;
+        // FindLast loads all fields; reset them while retaining the new primary key.
+        GLEntry.Init();
         GLEntry."Document No." := CopyStr(DocumentNo, 1, MaxStrLen(GLEntry."Document No."));
         GLEntry."Posting Date" := 20260115D;
         GLEntry.Description := 'Dimensions undo test';
@@ -705,11 +713,12 @@ codeunit 98380 "Dim Corr Undo Tst ori"
     var
         GLEntry: Record "G/L Entry";
     begin
-        GLEntry.Init();
         if GLEntry.FindLast() then
             GLEntry."Entry No." += 1
         else
             GLEntry."Entry No." := 1;
+        // FindLast loads all fields; reset them while retaining the new primary key.
+        GLEntry.Init();
         GLEntry."Document No." := CopyStr(DocumentNo, 1, MaxStrLen(GLEntry."Document No."));
         GLEntry."Posting Date" := 20260115D;
         GLEntry.Description := 'Dimensions undo test';
