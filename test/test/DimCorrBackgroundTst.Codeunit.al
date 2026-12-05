@@ -446,9 +446,9 @@ codeunit 98370 "Dim Corr Background Tst ori"
     [Test]
     procedure Scenario_Issue20_AC06_RefusedBeforeScheduling()
     var
+        GLEntry: Record "G/L Entry";
         SkipTask: Codeunit "Dim Corr Skip Task Sub ori";
         Reply: JsonObject;
-        GLEntry: Record "G/L Entry";
         EntryNo: Integer;
     begin
         Initialize(2);
@@ -470,10 +470,10 @@ codeunit 98370 "Dim Corr Background Tst ori"
     [Test]
     procedure Scenario_Issue20_AC06_TaskRechecksDocument()
     var
-        SkipTask: Codeunit "Dim Corr Skip Task Sub ori";
-        Background: Codeunit "Dim Corr Background ori";
         Correction: Record "Dimension Correction ori";
         Line: Record "Sales Invoice Line";
+        SkipTask: Codeunit "Dim Corr Skip Task Sub ori";
+        Background: Codeunit "Dim Corr Background ori";
         Reply: JsonObject;
     begin
         Initialize(2);
@@ -499,11 +499,11 @@ codeunit 98370 "Dim Corr Background Tst ori"
     [Test]
     procedure Scenario_Issue20_AC06_TaskKeepsPartialOptIn()
     var
-        SkipTask: Codeunit "Dim Corr Skip Task Sub ori";
-        Background: Codeunit "Dim Corr Background ori";
         Correction: Record "Dimension Correction ori";
         Header: Record "Sales Invoice Header";
         Line: Record "Sales Invoice Line";
+        SkipTask: Codeunit "Dim Corr Skip Task Sub ori";
+        Background: Codeunit "Dim Corr Background ori";
         Reply: JsonObject;
     begin
         Initialize(2);

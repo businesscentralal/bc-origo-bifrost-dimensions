@@ -103,7 +103,8 @@ codeunit 10076500 "Dim Corr Preview Impl ori" implements "Msg Interface ori", "M
         Check: Codeunit "Dim Request Check ori";
         Response: JsonObject;
     begin
-        ReadAll(Argument, true);
+        ReadAll(Argument);
+        ReadMaxRowsParameter(Argument);
         if not Check.Finish(Argument) then
             exit;
         Engine.SetAllowPartial(AllowPartial);
@@ -156,7 +157,7 @@ codeunit 10076500 "Dim Corr Preview Impl ori" implements "Msg Interface ori", "M
     var
         Check: Codeunit "Dim Request Check ori";
     begin
-        ReadAll(Argument, false);
+        ReadAll(Argument);
         exit(Check.Finish(Argument));
     end;
 
@@ -164,10 +165,10 @@ codeunit 10076500 "Dim Corr Preview Impl ori" implements "Msg Interface ori", "M
     /// <param name="Argument">Request and response envelope.</param>
     procedure CollectRequest(var Argument: Record "Message Argument ori")
     begin
-        ReadAll(Argument, false);
+        ReadAll(Argument);
     end;
 
-    local procedure ReadAll(var Argument: Record "Message Argument ori"; WithMaxRows: Boolean)
+    local procedure ReadAll(var Argument: Record "Message Argument ori")
     var
         Setup: Record "Dimension Corr. Setup ori";
         Check: Codeunit "Dim Request Check ori";
@@ -212,8 +213,6 @@ codeunit 10076500 "Dim Corr Preview Impl ori" implements "Msg Interface ori", "M
         Setup.GetOrDefault();
         if ReasonIsValid and Setup."Require Reason" and (DelChr(Reason, '<>', ' ') = '') then
             Argument.AddError(Enum::"Bifrost Error Code ori"::MissingParameter, ReasonMissingLbl, 'reason', '', TextExpectedLbl, ReasonNextLbl);
-        if WithMaxRows then
-            ReadMaxRowsParameter(Argument);
     end;
 
     local procedure ReadSelection(var Argument: Record "Message Argument ori"; Items: JsonArray)

@@ -407,13 +407,13 @@ codeunit 98330 "Dim Corr Preview Tst ori"
     [Test]
     procedure Scenario_Issue20_AC03_VerdictAndToken()
     var
+        Engine: Codeunit "Dim Corr. Engine ori";
         Preview: JsonObject;
         PartialPreview: JsonObject;
         ExplicitDefault: JsonObject;
         Row: JsonObject;
         Item: JsonToken;
         Body: Text;
-        Engine: Codeunit "Dim Corr. Engine ori";
         Selection: JsonArray;
         Changes: JsonArray;
         Request: JsonObject;
