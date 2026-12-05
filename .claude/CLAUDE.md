@@ -80,7 +80,7 @@ Repository: bc-origo-bifrost-dimensions
 Default branch: main
 
 ## Dependencies
-- Bifrost Foundation (`7505e808-6e52-4b96-a328-82573391297a`, 28.0.16.0)
+- Bifrost Foundation (`7505e808-6e52-4b96-a328-82573391297a`, 28.0.19.0)
 
 App ID `a28df59b-665a-4e29-a84b-8fa4de15eec1`, test app ID `b5c614e9-7a4c-4a12-a568-57aeb3f9ee50`.
 
