@@ -266,6 +266,148 @@ codeunit 98350 "Dim Corr Run Tst ori"
         GlobalLanguage(SavedLanguage);
     end;
 
+    /// <summary>Issue 28 AC3: both languages declare exactly the five Run parameters.</summary>
+    [Test]
+    procedure Scenario_Issue28_AC03_ParametersDeclareNoMaxRows()
+    var
+        Impl: Codeunit "Dim Corr Run Impl ori";
+        Parameters: JsonArray;
+        Parameter: JsonToken;
+        Names: List of [Text];
+        SavedLanguage: Integer;
+        LanguageId: Integer;
+    begin
+        SavedLanguage := GlobalLanguage();
+        for LanguageId := 1033 to 1039 do
+            if LanguageId in [1033, 1039] then begin
+                GlobalLanguage(LanguageId);
+                Clear(Parameters);
+                Clear(Names);
+                Assert.IsTrue(Impl.GetParameters(Parameters), 'Parameters chapter');
+                Assert.AreEqual(5, Parameters.Count(), 'Exactly five Run parameters');
+                foreach Parameter in Parameters do
+                    Names.Add(Parameter.AsObject().GetText('name'));
+                Assert.IsTrue(Names.Contains('selection'), 'selection declared');
+                Assert.IsTrue(Names.Contains('allowPartial'), 'allowPartial declared');
+                Assert.IsTrue(Names.Contains('changes'), 'changes declared');
+                Assert.IsTrue(Names.Contains('reason'), 'reason declared');
+                Assert.IsTrue(Names.Contains('previewToken'), 'previewToken declared');
+                Assert.IsFalse(Names.Contains('maxRows'), 'maxRows belongs only to Preview');
+            end;
+        GlobalLanguage(SavedLanguage);
+    end;
+
+    /// <summary>Issue 28 AC4: Dispatcher refuses undeclared maxRows atomically; the same request without it succeeds in both languages.</summary>
+    [Test]
+    procedure Scenario_Issue28_AC04_RunRefusesUndeclaredMaxRows()
+    var
+        SavedLanguage: Integer;
+        LanguageId: Integer;
+    begin
+        SavedLanguage := GlobalLanguage();
+        for LanguageId := 1033 to 1039 do
+            if LanguageId in [1033, 1039] then begin
+                GlobalLanguage(LanguageId);
+                AssertRunRefusesMaxRows(',"maxRows":0');
+                AssertRunRefusesMaxRows(',"maxRows":"x"');
+            end;
+        GlobalLanguage(SavedLanguage);
+    end;
+
+    local procedure AssertRunRefusesMaxRows(ExtraParameter: Text)
+    var
+        GLEntry: Record "G/L Entry";
+        Correction: Record "Dimension Correction ori";
+        CorrectionLine: Record "Dim. Correction Line ori";
+        Preview: JsonObject;
+        Reply: JsonObject;
+        EntryNo: Integer;
+        OldSetId: Integer;
+        OldGlobalDimension: Code[20];
+        Body: Text;
+    begin
+        // [GIVEN] The same self-seeded row and valid preview for each extra parameter.
+        Initialize(10);
+        EntryNo := SeedGLEntryTwo(DocumentTok, ValueATok, '');
+        GLEntry.Get(EntryNo);
+        OldSetId := GLEntry."Dimension Set ID";
+        OldGlobalDimension := GLEntry."Global Dimension 1 Code";
+        Body := StrSubstNo('"selection":[{"target":"G/L Entry","entryNos":[%1]}],"changes":[{"code":"%2","action":"set","value":"%3"}],"reason":"Issue 28"', EntryNo, DimensionTok, ValueBTok);
+        Preview := Invoke(Enum::"Message Type ori"::"Dimensions.Correction.Preview", '{' + Body + '}');
+        Assert.AreEqual('Success', Preview.GetText('status'), Format(Preview));
+        // [WHEN] The real Dispatcher receives an undeclared zero or nonnumeric maxRows.
+        Reply := Invoke(Enum::"Message Type ori"::"Dimensions.Correction.Run", '{' + Body + ',"previewToken":"' + Preview.GetText('previewToken') + '"' + ExtraParameter + '}');
+        // [THEN] It refuses before writing a row or correction log.
+        Assert.AreEqual('Error', Reply.GetText('status'), Format(Reply));
+        Assert.AreEqual('UnknownParameter', Reply.GetText('code'), Format(Reply));
+        Assert.AreEqual('maxRows', Reply.GetText('parameter'), Format(Reply));
+        GLEntry.Get(EntryNo);
+        Assert.AreEqual(OldSetId, GLEntry."Dimension Set ID", 'Refused row retains dimension set');
+        Assert.AreEqual(OldGlobalDimension, GLEntry."Global Dimension 1 Code", 'Refused row retains global dimension');
+        AssertNoCorrectionLogFromThisRun();
+        // [WHEN] The same valid request omits maxRows.
+        Reply := Invoke(Enum::"Message Type ori"::"Dimensions.Correction.Run", '{' + Body + ',"previewToken":"' + Preview.GetText('previewToken') + '"}');
+        // [THEN] The row, dimension fields and correction log agree.
+        Assert.AreEqual('Success', Reply.GetText('status'), Format(Reply));
+        Assert.AreEqual(1, Reply.GetInteger('rowCount'), 'One corrected row');
+        Assert.AreEqual(0, Reply.GetInteger('skippedCount'), 'No skipped rows');
+        GLEntry.Get(EntryNo);
+        Assert.AreEqual(DimensionSetFor(DimensionTok, ValueBTok, '', ''), GLEntry."Dimension Set ID", 'Written dimension set');
+        Assert.AreEqual(ValueBTok, GLEntry."Global Dimension 1 Code", 'Written global dimension');
+        Correction.Get(Reply.GetInteger('correctionNo'));
+        Assert.AreEqual(Correction.Status::Completed, Correction.Status, 'Completed correction log');
+        Assert.AreEqual(1, Correction."Row Count", 'Log row count');
+        Assert.AreEqual('Issue 28', Correction.Reason, 'Log reason');
+        CorrectionLine.SetRange("Correction No.", Correction."Entry No.");
+        Assert.AreEqual(1, CorrectionLine.Count(), 'One correction line');
+        CorrectionLine.FindFirst();
+        Assert.AreEqual(OldSetId, CorrectionLine."Old Dimension Set ID", 'Logged old set');
+        Assert.AreEqual(GLEntry."Dimension Set ID", CorrectionLine."New Dimension Set ID", 'Logged new set');
+        Assert.AreEqual(GLEntry.SystemId, CorrectionLine."Record SystemId", 'Logged record');
+        Cleanup();
+    end;
+
+    /// <summary>Issue 28 AC5: the Run implementation collects other errors without reading maxRows in both languages.</summary>
+    [Test]
+    procedure Scenario_Issue28_AC05_SharedReaderSkipsMaxRows()
+    var
+        TempArgument: Record "Message Argument ori";
+        Impl: Codeunit "Dim Corr Run Impl ori";
+        Reply: JsonObject;
+        Request: JsonObject;
+        SavedLanguage: Integer;
+        LanguageId: Integer;
+        ExtraParameter: Text;
+        Variant: Integer;
+    begin
+        SavedLanguage := GlobalLanguage();
+        for LanguageId := 1033 to 1039 do
+            if LanguageId in [1033, 1039] then begin
+                GlobalLanguage(LanguageId);
+                for Variant := 1 to 2 do begin
+                    Initialize(10);
+                    if Variant = 1 then
+                        ExtraParameter := ',"maxRows":0'
+                    else
+                        ExtraParameter := ',"maxRows":"x"';
+                    Clear(TempArgument);
+                    TempArgument.ID := CreateGuid();
+                    TempArgument.Insert();
+                    Request.ReadFrom('{"selection":[],"changes":[{"code":"XDIMT","action":"replace"}],"previewToken":5' + ExtraParameter + '}');
+                    TempArgument.SetRequestJson(Request);
+                    Impl.Execute(TempArgument);
+                    Reply := TempArgument.GetResponseJson();
+                    AssertCollected(Reply, 3);
+                    AssertCollectedError(Reply, 0, 'InvalidParameter', 'selection', '[]');
+                    AssertCollectedError(Reply, 1, 'InvalidParameter', 'changes[1].action', 'replace');
+                    AssertCollectedError(Reply, 2, 'InvalidParameterFormat', 'previewToken', '5');
+                    AssertNoCorrectionLogFromThisRun();
+                    Cleanup();
+                end;
+            end;
+        GlobalLanguage(SavedLanguage);
+    end;
+
     /// <summary>#18: a refused Run answers every problem, including previewToken, and writes nothing.</summary>
     [Test]
     procedure Scenario_Issue18_MultipleErrorsWriteNothing()
