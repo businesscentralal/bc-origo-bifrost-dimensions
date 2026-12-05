@@ -323,6 +323,7 @@ codeunit 98350 "Dim Corr Run Tst ori"
         Reply: JsonObject;
         EntryNo: Integer;
         OldSetId: Integer;
+        OldGlobalDimension: Code[20];
         Body: Text;
     begin
         // [GIVEN] The same self-seeded row and valid preview for each extra parameter.
@@ -330,6 +331,7 @@ codeunit 98350 "Dim Corr Run Tst ori"
         EntryNo := SeedGLEntryTwo(DocumentTok, ValueATok, '');
         GLEntry.Get(EntryNo);
         OldSetId := GLEntry."Dimension Set ID";
+        OldGlobalDimension := GLEntry."Global Dimension 1 Code";
         Body := StrSubstNo('"selection":[{"target":"G/L Entry","entryNos":[%1]}],"changes":[{"code":"%2","action":"set","value":"%3"}],"reason":"Issue 28"', EntryNo, DimensionTok, ValueBTok);
         Preview := Invoke(Enum::"Message Type ori"::"Dimensions.Correction.Preview", '{' + Body + '}');
         Assert.AreEqual('Success', Preview.GetText('status'), Format(Preview));
@@ -341,7 +343,7 @@ codeunit 98350 "Dim Corr Run Tst ori"
         Assert.AreEqual('maxRows', Reply.GetText('parameter'), Format(Reply));
         GLEntry.Get(EntryNo);
         Assert.AreEqual(OldSetId, GLEntry."Dimension Set ID", 'Refused row retains dimension set');
-        Assert.AreEqual(ValueATok, GLEntry."Global Dimension 1 Code", 'Refused row retains global dimension');
+        Assert.AreEqual(OldGlobalDimension, GLEntry."Global Dimension 1 Code", 'Refused row retains global dimension');
         AssertNoCorrectionLogFromThisRun();
         // [WHEN] The same valid request omits maxRows.
         Reply := Invoke(Enum::"Message Type ori"::"Dimensions.Correction.Run", '{' + Body + ',"previewToken":"' + Preview.GetText('previewToken') + '"}');
@@ -389,6 +391,8 @@ codeunit 98350 "Dim Corr Run Tst ori"
                     else
                         ExtraParameter := ',"maxRows":"x"';
                     Clear(TempArgument);
+                    TempArgument.ID := CreateGuid();
+                    TempArgument.Insert();
                     Request.ReadFrom('{"selection":[],"changes":[{"code":"XDIMT","action":"replace"}],"previewToken":5' + ExtraParameter + '}');
                     TempArgument.SetRequestJson(Request);
                     Impl.Execute(TempArgument);
