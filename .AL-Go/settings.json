@@ -63,5 +63,14 @@
       "main"
     ],
     "continuousDelivery": false
+  },
+  "enableCodeCop": true,
+  "enableUICop": true,
+  "enableCodeAnalyzersOnTestApps": true,
+  "failOn": "warning",
+  "alpaca": {
+    "enableCodeCopForTestApps": true,
+    "enableUICopForTestApps": true,
+    "enableAppSourceCopForTestApps": true
   }
 }
