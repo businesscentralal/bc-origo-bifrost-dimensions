@@ -13,7 +13,7 @@ use the message types.
 
 **Status:** first release 28.0.0 in preparation (tracker #16). Seven message types: `Dimensions.Entries.Find`,
 `Dimensions.Correction.Preview`, `.Run`, `.Get` and `.Undo`, and `Dimensions.Setup.Get` / `.Set`. Requires Bifrost
-Foundation 28.0.19.0 or later. Built under epic businesscentralal/bifrost-support#44.
+Foundation 28.0.22.0 or later. The app reports its status (ready, no setup needed, next step) to `Help.Apps.Get`. Built under epic businesscentralal/bifrost-support#44.
 
 Foundation discovers this app on **Bifrost Setup** through its application registry. Assign `BIFROST DIM ori`,
 `BIFROST DIMFull ori` or `BIFROST DIMRead ori` alongside the appropriate Foundation role. The object allocation is

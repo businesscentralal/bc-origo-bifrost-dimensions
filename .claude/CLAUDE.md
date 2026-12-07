@@ -56,6 +56,8 @@ Tests: 98300-98399
 | Enum value | 10076502 | Dimensions.Correction.Get |
 | Test codeunit | 98370 | Dim Corr Background Tst ori |
 | Test codeunit | 98371 | Dim Corr Skip Task Sub ori |
+| Codeunit | 10076527 | Dimensions App Status ori (answers Help.Apps.Get OnGetAppStatus, #30) |
+| Test codeunit | 98303 | Dim App Status Tst ori |
 
 Every new object is added to this table in the same PR.
 
@@ -80,7 +82,7 @@ Repository: bc-origo-bifrost-dimensions
 Default branch: main
 
 ## Dependencies
-- Bifrost Foundation (`7505e808-6e52-4b96-a328-82573391297a`, 28.0.19.0)
+- Bifrost Foundation (`7505e808-6e52-4b96-a328-82573391297a`, 28.0.22.0)
 
 App ID `a28df59b-665a-4e29-a84b-8fa4de15eec1`, test app ID `b5c614e9-7a4c-4a12-a568-57aeb3f9ee50`.
 
