@@ -1269,6 +1269,18 @@
           <note from="Developer" annotates="general" priority="2">is-IS=Bifröst - víddir (lestur)</note>
           <note from="Xliff Generator" annotates="general" priority="3">PermissionSet BIFROST DIMRead ori - Property Caption</note>
         </trans-unit>
+        <trans-unit id="Codeunit 4226083958 - NamedType 4035518044" size-unit="char" translate="yes" xml:space="preserve">
+          <source>Use Dimensions.Entries.Find to find posted entries and documents by their dimensions.</source>
+          <target>Notaðu Dimensions.Entries.Find til að finna bókaðar færslur og skjöl eftir víddum.</target>
+          <note from="Developer" annotates="general" priority="2">is-IS=Notaðu Dimensions.Entries.Find til að finna bókaðar færslur og skjöl eftir víddum.</note>
+          <note from="Xliff Generator" annotates="general" priority="3">Codeunit Dimensions App Status ori - NamedType FindNextLbl</note>
+        </trans-unit>
+        <trans-unit id="Codeunit 4226083958 - NamedType 3981847928" size-unit="char" translate="yes" xml:space="preserve">
+          <source>No setup is needed: defaults apply. Use Dimensions.Setup.Get and Dimensions.Setup.Set only to change the background threshold, the reason requirement or the blocked dimensions.</source>
+          <target>Engin uppsetning er nauðsynleg: sjálfgefin gildi gilda. Notaðu Dimensions.Setup.Get og Dimensions.Setup.Set aðeins til að breyta mörkum bakgrunnsvinnslu, kröfu um ástæðu eða læstum víddum.</target>
+          <note from="Developer" annotates="general" priority="2">is-IS=Engin uppsetning er nauðsynleg: sjálfgefin gildi gilda. Notaðu Dimensions.Setup.Get og Dimensions.Setup.Set aðeins til að breyta mörkum bakgrunnsvinnslu, kröfu um ástæðu eða læstum víddum.</note>
+          <note from="Xliff Generator" annotates="general" priority="3">Codeunit Dimensions App Status ori - NamedType NoSetupNoteLbl</note>
+        </trans-unit>
       </group>
     </body>
   </file>
