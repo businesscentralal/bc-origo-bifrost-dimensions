@@ -16,6 +16,7 @@ codeunit 98303 "Dim App Status Tst ori"
 
     var
         Assert: Codeunit "Library Assert";
+        OriginalDefaultLanguage: Text;
         OwnNameTok: Label 'Bifrost Dimensions', Locked = true;
 
     /// <summary>AC6 detail call: the app answered, is ready, has the next step and the note, LCID 1033.</summary>
@@ -53,10 +54,9 @@ codeunit 98303 "Dim App Status Tst ori"
         Detail: JsonObject;
         OriginalLanguage: Integer;
     begin
-        OriginalLanguage := GlobalLanguage();
-        GlobalLanguage(1033);
+        OriginalLanguage := SetLanguage(1033);
         Detail := Invoke('Bifrost Foundation');
-        GlobalLanguage(OriginalLanguage);
+        RestoreLanguage(OriginalLanguage);
         Assert.AreNotEqual('app', Detail.GetText('statusSource'), 'Dimensions must not answer for Foundation: ' + Format(Detail));
         Assert.IsFalse(Format(Detail).Contains('Dimensions.Entries.Find'), 'Foundation entry carries no Dimensions next step.');
     end;
@@ -67,10 +67,9 @@ codeunit 98303 "Dim App Status Tst ori"
         Token: JsonToken;
         OriginalLanguage: Integer;
     begin
-        OriginalLanguage := GlobalLanguage();
-        GlobalLanguage(Lcid);
+        OriginalLanguage := SetLanguage(Lcid);
         Detail := Invoke(OwnNameTok);
-        GlobalLanguage(OriginalLanguage);
+        RestoreLanguage(OriginalLanguage);
         Assert.AreEqual('app', Detail.GetText('statusSource'), 'The app answered: ' + Format(Detail));
         Assert.IsTrue(Detail.GetBoolean('ready'), 'No setup is required, so the app is ready.');
         Assert.IsTrue(Detail.GetText('nextStep').Contains(ExpectedNext), 'Next step names the read type: ' + Detail.GetText('nextStep'));
@@ -92,10 +91,9 @@ codeunit 98303 "Dim App Status Tst ori"
         OriginalLanguage: Integer;
         Found: Boolean;
     begin
-        OriginalLanguage := GlobalLanguage();
-        GlobalLanguage(Lcid);
+        OriginalLanguage := SetLanguage(Lcid);
         Overview := Invoke('');
-        GlobalLanguage(OriginalLanguage);
+        RestoreLanguage(OriginalLanguage);
         Overview.Get('ready', Ready);
         foreach Entry in Ready.AsArray() do
             if Entry.AsObject().GetText('name') = OwnNameTok then begin
@@ -105,6 +103,39 @@ codeunit 98303 "Dim App Status Tst ori"
         Assert.IsTrue(Found, 'Bifrost Dimensions is in the ready bucket: ' + Format(Overview));
     end;
 
+    local procedure SetLanguage(Lcid: Integer) PreviousLanguage: Integer
+    var
+        Setup: Record "Setup ori";
+        Language: Record Language;
+        SetupRef: RecordRef;
+        LanguageField: FieldRef;
+    begin
+        PreviousLanguage := GlobalLanguage();
+        Setup.GetRecordOnce();
+        SetupRef.GetTable(Setup);
+        LanguageField := SetupRef.Field(14);
+        OriginalDefaultLanguage := Format(LanguageField.Value);
+        Language.SetRange("Windows Language ID", Lcid);
+        Language.FindFirst();
+        LanguageField.Value := Language.Code;
+        SetupRef.Modify();
+        GlobalLanguage(Lcid);
+    end;
+
+    local procedure RestoreLanguage(PreviousLanguage: Integer)
+    var
+        Setup: Record "Setup ori";
+        SetupRef: RecordRef;
+        LanguageField: FieldRef;
+    begin
+        Setup.GetRecordOnce();
+        SetupRef.GetTable(Setup);
+        LanguageField := SetupRef.Field(14);
+        LanguageField.Value := OriginalDefaultLanguage;
+        SetupRef.Modify();
+        GlobalLanguage(PreviousLanguage);
+    end;
+
     local procedure Invoke(Subject: Text[250]) Reply: JsonObject
     var
         Dispatcher: Codeunit "Dispatcher ori";
@@ -112,10 +143,14 @@ codeunit 98303 "Dim App Status Tst ori"
         Response: BigText;
         ResponseType: Text[100];
         TextResponse: Text;
+        Token: JsonToken;
     begin
         Request.AddText('{}');
         Dispatcher.Execute(Enum::"Message Type ori"::"Help.Apps.Get", Enum::"Message Version ori"::"1.0", Subject, '', 'application/json', Request, Response, ResponseType, true);
         Response.GetSubText(TextResponse, 1);
         Assert.IsTrue(Reply.ReadFrom(TextResponse), 'Structured dispatch response: ' + TextResponse);
+        Assert.AreEqual('Success', Reply.GetText('status'), 'Help.Apps.Get succeeded: ' + TextResponse);
+        Reply.Get('result', Token);
+        Reply := Token.AsObject();
     end;
 }
