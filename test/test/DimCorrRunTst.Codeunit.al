@@ -371,7 +371,7 @@ codeunit 98350 "Dim Corr Run Tst ori"
     [Test]
     procedure Scenario_Issue28_AC05_SharedReaderSkipsMaxRows()
     var
-        TempArgument: Record "Message Argument ori";
+        Argument: Record "Message Argument ori";
         Impl: Codeunit "Dim Corr Run Impl ori";
         Reply: JsonObject;
         Request: JsonObject;
@@ -390,13 +390,13 @@ codeunit 98350 "Dim Corr Run Tst ori"
                         ExtraParameter := ',"maxRows":0'
                     else
                         ExtraParameter := ',"maxRows":"x"';
-                    Clear(TempArgument);
-                    TempArgument.ID := CreateGuid();
-                    TempArgument.Insert();
+                    Clear(Argument);
+                    Argument.ID := CreateGuid();
+                    Argument.Insert();
                     Request.ReadFrom('{"selection":[],"changes":[{"code":"XDIMT","action":"replace"}],"previewToken":5' + ExtraParameter + '}');
-                    TempArgument.SetRequestJson(Request);
-                    Impl.Execute(TempArgument);
-                    Reply := TempArgument.GetResponseJson();
+                    Argument.SetRequestJson(Request);
+                    Impl.Execute(Argument);
+                    Reply := Argument.GetResponseJson();
                     AssertCollected(Reply, 3);
                     AssertCollectedError(Reply, 0, 'InvalidParameter', 'selection', '[]');
                     AssertCollectedError(Reply, 1, 'InvalidParameter', 'changes[1].action', 'replace');
