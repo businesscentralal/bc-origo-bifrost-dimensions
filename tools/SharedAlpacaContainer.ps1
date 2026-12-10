@@ -60,14 +60,9 @@ function global:Invoke-BifrostReadyRequest {
     $request = [powershell]::Create($state)
     $cancelled = $false
     try {
-        if ($Command.Module -and $Command.Module.Path) {
-            [void] $request.AddScript({
-                param($ModuleName, $CommandName, $Parameters)
-                & (Get-Module -All -Name $ModuleName | Select-Object -First 1) { param($Name, $Arguments) & $Name @Arguments } $CommandName $Parameters
-            }).AddArgument($Command.Module.Name).AddArgument($Command.Name).AddArgument($Parameters)
-        } else {
-            [void] $request.AddCommand($Command.Name).AddParameters($Parameters)
-        }
+        # The manifest exports these public commands. Manifest-only modules have no
+        # invocable module session state, so invoke the export in the new runspace.
+        [void] $request.AddCommand($Command.Name).AddParameters($Parameters)
         if ([datetime]::UtcNow -ge $Deadline) {
             throw [TimeoutException]::new("Bifrost: container $ContainerName readiness request exceeded the remaining deadline; no request started.")
         }

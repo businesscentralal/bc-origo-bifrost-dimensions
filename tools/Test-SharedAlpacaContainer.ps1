@@ -218,7 +218,7 @@ function Get-MockedAppInfo { param($Token, $ContainerName) Get-PrivateReadyAnswe
 Export-ModuleMember -Function Get-MockedAppInfo
 '@ | Set-Content (Join-Path $moduleRoot 'Request.psm1')
     "@{ ModuleVersion = '1.0'; NestedModules = @('Helper.psm1','Request.psm1'); FunctionsToExport = '*' }" | Set-Content (Join-Path $moduleRoot 'Alpaca.psd1')
-    Microsoft.PowerShell.Core\Import-Module (Join-Path $moduleRoot 'Alpaca.psd1') -Force
+    Microsoft.PowerShell.Core\Import-Module (Join-Path $moduleRoot 'Alpaca.psd1') -Global -Force
     try {
         $answer = @(Invoke-BifrostReadyRequest -Command (Get-Command Get-MockedAppInfo) -Parameters @{ Token = 'mock'; ContainerName = 'mock' } -Deadline ([datetime]::UtcNow.AddSeconds(5)) -ContainerName 'mock')
         Assert ($answer.Count -eq 1 -and $answer[0].Id -eq 'module-app') 'The supervised request lost private sibling module helpers.'
