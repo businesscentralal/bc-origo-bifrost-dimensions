@@ -2,7 +2,7 @@
   "id": "b5c614e9-7a4c-4a12-a568-57aeb3f9ee50",
   "name": "Bifrost Dimensions - Tests",
   "publisher": "Origo",
-  "version": "28.0.1.0",
+  "version": "28.0.2.0",
   "brief": "Bifrost Dimensions - Tests",
   "description": "Tests for Bifrost Dimensions.",
   "privacyStatement": "https://www.origo.is/um-origo/stefnur/personuverndarstefna",
@@ -21,7 +21,7 @@
       "id": "a28df59b-665a-4e29-a84b-8fa4de15eec1",
       "name": "Bifrost Dimensions",
       "publisher": "Origo",
-      "version": "28.0.1.0"
+      "version": "28.0.2.0"
     },
     {
       "id": "5d86850b-0d76-4eca-bd7b-951ad998e997",

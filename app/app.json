@@ -2,7 +2,7 @@
   "id": "a28df59b-665a-4e29-a84b-8fa4de15eec1",
   "name": "Bifrost Dimensions",
   "publisher": "Origo",
-  "version": "28.0.1.0",
+  "version": "28.0.2.0",
   "brief": "Bifrost Dimensions - correct dimensions on posted entries and documents through message types",
   "description": "Bifröst message types that find posted entries and documents by their dimensions, preview a dimension correction with validation, run it with a correction log, and undo it. No pages: assistants and integrations use the message types.",
   "url": "https://www.origo.is/",
