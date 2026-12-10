@@ -89,9 +89,8 @@ try {
     function Write-AlpacaWarning { param($Message) }
     function Write-AlpacaGroupStart { param($Message) }
     function Write-AlpacaGroupEnd { param($Message) }
-    function Get-AlpacaAuthenticationHeaders { param($Token) @{} }
+    function Get-AlpacaAuthenticationHeaders { param($Token) @{ TestState = $script:logState } }
     function Get-AlpacaEndpointUrlWithParam { param($Controller, $Endpoint, $Ressource, $RouteSuffix, $QueryParams) 'https://example.invalid/logs?tailLines=5000' }
-    function Start-Sleep { param($Seconds, $Milliseconds) [Threading.Thread]::Sleep(10) }
     $savedOwner = $env:GITHUB_REPOSITORY_OWNER; $savedRepo = $env:GITHUB_REPOSITORY
     $env:GITHUB_REPOSITORY_OWNER = 'businesscentralal'
     $env:GITHUB_REPOSITORY = 'businesscentralal/bc-origo-bifrost-dimensions'
@@ -111,20 +110,19 @@ try {
         [IO.File]::WriteAllText($runner, $text)
         return $runner
     }
-    $script:logCalls = 0
-    $script:logMode = 'noise'
+    $script:logState = [hashtable]::Synchronized(@{ Calls = 0; Mode = 'noise' })
     function Invoke-AlpacaApiRequest {
         param($Url, $Method, $Headers, $Body)
-        $script:logCalls++
-        switch ($script:logMode) {
+        $Headers.TestState.Calls++
+        switch ($Headers.TestState.Mode) {
             'noise' { return "EntryType : Information`n" }
             'ready' { return "EntryType : Information`nReady for connections!`n" }
             'rotate' {
                 $lines = 1..5000 | ForEach-Object { 'EntryType : Information' }
-                if ($script:logCalls -ge 2) { $lines[0] = 'Ready for connections!' }
+                if ($Headers.TestState.Calls -ge 2) { $lines[0] = 'Ready for connections!' }
                 return ($lines -join "`n") + "`n"
             }
-            'slow' { [Threading.Thread]::Sleep(700); return "EntryType : Information`nReady for connections!`n" }
+            'slow' { [Threading.Thread]::Sleep(2000); return "EntryType : Information`nReady for connections!`n" }
             'full' { return ((1..5000 | ForEach-Object { 'EntryType : Information' }) -join "`n") + "`n" }
         }
     }
@@ -136,51 +134,96 @@ try {
     function Get-AlpacaAppInfo { param($Token, $ContainerName) [pscustomobject]@{ Id = 'a28df59b-665a-4e29-a84b-8fa4de15eec1'; Version = '28.0.2.0' } }
     . (Get-ReadyWaitRunner 'ready-happy' 10 5)
     Wait-AlpacaContainerReady -ContainerName 'shared-123' -Token 'token' -SleepSeconds 5 -InitialSleepSeconds 15
-    Assert ($script:logCalls -eq 0) 'A reused container that answered app-info still read the replayed log.'
+    Assert ($script:logState.Calls -eq 0) 'A reused container that answered app-info still read the replayed log.'
     Assert (-not $env:BIFROST_READY_WAIT_EXPIRED) 'A ready reused container recorded a readiness timeout.'
     # Invalid: the service check fails and the replayed log never contains the ready line.
-    $script:logCalls = 0
-    $script:logMode = 'full'
+    $script:logState.Calls = 0
+    $script:logState.Mode = 'full'
     $env:BIFROST_READY_WAIT_EXPIRED = ''
     function Get-AlpacaAppInfo { param($Token, $ContainerName) throw 'app info unavailable' }
-    . (Get-ReadyWaitRunner 'ready-invalid' 1 0.0005)
+    . (Get-ReadyWaitRunner 'ready-invalid' 1 0.01)
     $invalid = ''
     try { Wait-AlpacaContainerReady -ContainerName 'shared-123' -Token 'token' -SleepSeconds 1 -InitialSleepSeconds 0 } catch { $invalid = $_.Exception.Message }
-    Assert ($invalid -like 'Bifrost: container shared-123 readiness wait read no new log line for 0.0005 minutes*') "A replayed full log tail did not fail fast: $invalid"
-    Assert ($script:logCalls -gt 0) 'The fallback wait did not read the container log.'
+    Assert ($invalid -like 'Bifrost: container shared-123 readiness wait read no new log line for 0.01 minutes*') "A replayed full log tail did not fail fast: $invalid"
+    Assert ($script:logState.Calls -gt 0) 'The fallback wait did not read the container log.'
     # Edge: a full tail that rotates without growing is progress, and its new ready line is found.
-    $script:logCalls = 0
-    $script:logMode = 'rotate'
+    $script:logState.Calls = 0
+    $script:logState.Mode = 'rotate'
     $env:BIFROST_READY_WAIT_EXPIRED = ''
     . (Get-ReadyWaitRunner 'ready-rotate' 1 0.5)
     Wait-AlpacaContainerReady -ContainerName 'shared-123' -Token 'token' -SleepSeconds 0 -InitialSleepSeconds 0
-    Assert (-not $env:BIFROST_READY_WAIT_EXPIRED -and $script:logCalls -ge 2) 'A rotating full tail with a new ready line was treated as a stall.'
+    Assert (-not $env:BIFROST_READY_WAIT_EXPIRED -and $script:logState.Calls -ge 2) 'A rotating full tail with a new ready line was treated as a stall.'
     # Edge: a log answer that arrives after the deadline is refused even when it holds the ready line.
-    $script:logCalls = 0
-    $script:logMode = 'slow'
+    $script:logState.Calls = 0
+    $script:logState.Mode = 'slow'
     $env:BIFROST_READY_WAIT_EXPIRED = ''
     . (Get-ReadyWaitRunner 'ready-slow' 0.005 1)
     $late = ''
+    $elapsed = [Diagnostics.Stopwatch]::StartNew()
     try { Wait-AlpacaContainerReady -ContainerName 'shared-123' -Token 'token' -SleepSeconds 0 -InitialSleepSeconds 0 } catch { $late = $_.Exception.Message }
-    Assert ($late -like '*arrived after the deadline*') "A late ready answer was accepted: $late"
+    $elapsed.Stop()
+    Write-Host "Bounded readiness check: $($elapsed.ElapsedMilliseconds) ms (300 ms deadline; 2000 ms blocked request)."
+    Assert ($late -like '*request exceeded the remaining deadline*') "A stalled log request was not cancelled: $late"
+    Assert ($script:logState.Calls -eq 1) 'The stalled-log regression did not reach log I/O.'
+    Assert ($elapsed.ElapsedMilliseconds -lt 1400) "Log I/O exceeded the 300 ms deadline tolerance: $($elapsed.ElapsedMilliseconds) ms."
+    # A blocked live app-info probe is supervised too; it cannot postpone the log deadline.
+    function Get-AlpacaAppInfo { param($Token, $ContainerName) [Threading.Thread]::Sleep(2000); [pscustomobject]@{ Id = 'app'; Version = '1.0.0.0' } }
+    $script:logState.Calls = 0
+    . (Get-ReadyWaitRunner 'app-info-slow' 0.005 1)
+    $late = ''
+    $elapsed.Restart()
+    try { Wait-AlpacaContainerReady -ContainerName 'shared-123' -Token 'token' -SleepSeconds 0 -InitialSleepSeconds 0 } catch { $late = $_.Exception.Message }
+    $elapsed.Stop()
+    Write-Host "Bounded readiness check: $($elapsed.ElapsedMilliseconds) ms (300 ms deadline; 2000 ms blocked request)."
+    Assert ($late -like '*request exceeded the remaining deadline*') "A stalled app-info request was not cancelled: $late"
+    Assert ($elapsed.ElapsedMilliseconds -lt 1400) "App-info I/O exceeded the 300 ms deadline tolerance: $($elapsed.ElapsedMilliseconds) ms."
+    Assert ($script:logState.Calls -eq 0) 'The expired app-info probe started another request.'
+    # A long initial sleep must share the same deadline rather than delaying it.
+    $env:_buildMode = 'Default'
+    . (Get-ReadyWaitRunner 'initial-sleep-bounded' 0.005 1)
+    $late = ''
+    $elapsed.Restart()
+    try { Wait-AlpacaContainerReady -ContainerName 'shared-123' -Token 'token' -SleepSeconds 0 -InitialSleepSeconds 15 } catch { $late = $_.Exception.Message }
+    $elapsed.Stop()
+    Assert ($late -like '*not ready after*' -and $elapsed.ElapsedMilliseconds -lt 1400) 'Initial sleep overran the readiness deadline.'
+
     # Edge: Default keeps the log wait even when app-info would succeed, and a ready line still passes.
-    $script:logCalls = 0
-    $script:logMode = 'ready'
+    $script:logState.Calls = 0
+    $script:logState.Mode = 'ready'
     $env:_buildMode = 'Default'
     $env:BIFROST_READY_WAIT_EXPIRED = ''
     function Get-AlpacaAppInfo { param($Token, $ContainerName) [pscustomobject]@{ Id = 'a28df59b-665a-4e29-a84b-8fa4de15eec1'; Version = '28.0.2.0' } }
     . (Get-ReadyWaitRunner 'ready-default' 1 1)
     Wait-AlpacaContainerReady -ContainerName 'shared-123' -Token 'token' -SleepSeconds 0 -InitialSleepSeconds 0
-    Assert ($script:logCalls -gt 0) 'Default skipped the startup log because app-info answered.'
+    Assert ($script:logState.Calls -gt 0) 'Default skipped the startup log because app-info answered.'
     Assert (-not $env:BIFROST_READY_WAIT_EXPIRED) 'A Default container that reached the ready line was timed out.'
     # Edge: a mismatched container id does not skip, and a later ready line still passes.
-    $script:logCalls = 0
+    $script:logState.Calls = 0
     $env:_buildMode = 'Test'
     $env:BIFROST_EXPECTED_CONTAINER_ID = 'other-container'
     $env:BIFROST_CONTAINER_ID = 'other-container'
     $env:BIFROST_READY_WAIT_EXPIRED = ''
     Wait-AlpacaContainerReady -ContainerName 'shared-123' -Token 'token' -SleepSeconds 0 -InitialSleepSeconds 0
-    Assert ($script:logCalls -gt 0) 'A different container id skipped the startup log.'
+    Assert ($script:logState.Calls -gt 0) 'A different container id skipped the startup log.'
+    # Production commands live in nested modules and use private sibling helpers.
+    # Exercise that import path, not just standalone mock functions.
+    $moduleRoot = Join-Path $temp 'request-module'
+    New-Item -ItemType Directory -Path $moduleRoot | Out-Null
+    @'
+function Get-PrivateReadyAnswer { [pscustomobject]@{ Id = 'module-app'; Version = '1.0.0.0' } }
+Export-ModuleMember -Function Get-PrivateReadyAnswer
+'@ | Set-Content (Join-Path $moduleRoot 'Helper.psm1')
+    @'
+function Get-MockedAppInfo { param($Token, $ContainerName) Get-PrivateReadyAnswer }
+Export-ModuleMember -Function Get-MockedAppInfo
+'@ | Set-Content (Join-Path $moduleRoot 'Request.psm1')
+    "@{ ModuleVersion = '1.0'; NestedModules = @('Helper.psm1','Request.psm1'); FunctionsToExport = '*' }" | Set-Content (Join-Path $moduleRoot 'Alpaca.psd1')
+    Microsoft.PowerShell.Core\Import-Module (Join-Path $moduleRoot 'Alpaca.psd1') -Force
+    try {
+        $answer = @(Invoke-BifrostReadyRequest -Command (Get-Command Get-MockedAppInfo) -Parameters @{ Token = 'mock'; ContainerName = 'mock' } -Deadline ([datetime]::UtcNow.AddSeconds(5)) -ContainerName 'mock')
+        Assert ($answer.Count -eq 1 -and $answer[0].Id -eq 'module-app') 'The supervised request lost private sibling module helpers.'
+    } finally { Remove-Module Alpaca -Force }
+
     # Repeating the patch is a no-op, a changed script is refused, and a missing script is refused.
     $repeatRoot = Join-Path $temp 'ready-repeat'
     New-Item -ItemType Directory -Path (Join-Path $repeatRoot 'Modules') | Out-Null

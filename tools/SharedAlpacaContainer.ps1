@@ -27,16 +27,76 @@ function Update-BifrostAnchoredScript {
     Set-Content -LiteralPath $Path -Value $updated -Encoding utf8 -NoNewline
 }
 
+# Dispose cancelled pipelines after cancellation completes, without letting an unresponsive
+# request hold the caller past its deadline. No credentials or request data leave memory.
+if (-not ('BifrostReadinessRequest' -as [type])) {
+    Add-Type -TypeDefinition @'
+using System;
+using System.Management.Automation;
+public static class BifrostReadinessRequest {
+    public static void Cancel(PowerShell pipeline) {
+        pipeline.BeginStop(result => {
+            try { pipeline.EndStop(result); }
+            catch (PipelineStoppedException) { }
+            finally { pipeline.Dispose(); }
+        }, null);
+    }
+}
+'@
+}
+
+function global:Invoke-BifrostReadyRequest {
+    param([System.Management.Automation.CommandInfo] $Command, [hashtable] $Parameters,
+        [datetime] $Deadline, [string] $ContainerName)
+    $state = [System.Management.Automation.Runspaces.InitialSessionState]::CreateDefault()
+    if ($Command.Module -and $Command.Module.Path) {
+        # Import the defining module so private Alpaca helpers retain their module scope.
+        $manifest = Join-Path (Split-Path -Parent $Command.Module.Path) 'Alpaca.psd1'
+        $modulePath = if (Test-Path -LiteralPath $manifest) { $manifest } else { $Command.Module.Path }
+        $state.ImportPSModule(@($modulePath))
+    } else {
+        $state.Commands.Add([System.Management.Automation.Runspaces.SessionStateFunctionEntry]::new($Command.Name, $Command.Definition))
+    }
+    $request = [powershell]::Create($state)
+    $cancelled = $false
+    try {
+        if ($Command.Module -and $Command.Module.Path) {
+            [void] $request.AddScript({
+                param($ModuleName, $CommandName, $Parameters)
+                & (Get-Module -All -Name $ModuleName | Select-Object -First 1) { param($Name, $Arguments) & $Name @Arguments } $CommandName $Parameters
+            }).AddArgument($Command.Module.Name).AddArgument($Command.Name).AddArgument($Parameters)
+        } else {
+            [void] $request.AddCommand($Command.Name).AddParameters($Parameters)
+        }
+        if ([datetime]::UtcNow -ge $Deadline) {
+            throw [TimeoutException]::new("Bifrost: container $ContainerName readiness request exceeded the remaining deadline; no request started.")
+        }
+        $pending = $request.BeginInvoke()
+        $remaining = [math]::Max(0, [math]::Min([int]::MaxValue, ($Deadline - [datetime]::UtcNow).TotalMilliseconds))
+        if (-not $pending.AsyncWaitHandle.WaitOne([int] $remaining)) {
+            $cancelled = $true
+            [BifrostReadinessRequest]::Cancel($request)
+            throw [TimeoutException]::new("Bifrost: container $ContainerName readiness request exceeded the remaining deadline; request cancelled.")
+        }
+        $answer = $request.EndInvoke($pending)
+        if ($request.HadErrors) { throw $request.Streams.Error[0] }
+        return $answer
+    } finally {
+        if (-not $cancelled) { $request.Dispose() }
+    }
+}
+
 function global:Invoke-BifrostSkipReplayedReadyLog {
-    param([string] $ContainerName, [string] $Token)
+    param([string] $ContainerName, [string] $Token, [datetime] $Deadline)
     # Only the Test job reuses Default's already-started container. A different id,
     # or a container that does not answer app-info, keeps the bounded log wait.
     if ($env:_buildMode -ne 'Test' -or -not $env:BIFROST_EXPECTED_CONTAINER_ID -or
         $ContainerName -ne $env:BIFROST_EXPECTED_CONTAINER_ID -or
         $env:BIFROST_CONTAINER_ID -ne $env:BIFROST_EXPECTED_CONTAINER_ID) { return $false }
     try {
-        $installed = @(Get-AlpacaAppInfo -Token $Token -ContainerName $ContainerName -ErrorAction Stop)
+        $installed = @(Invoke-BifrostReadyRequest -Command (Get-Command Get-AlpacaAppInfo) -Parameters @{ Token = $Token; ContainerName = $ContainerName; ErrorAction = 'Stop' } -Deadline $Deadline -ContainerName $ContainerName)
     } catch {
+        if ($_.Exception -is [TimeoutException]) { $env:BIFROST_READY_WAIT_EXPIRED = $_.Exception.Message; throw }
         Write-Host "Bifrost: reused container $ContainerName did not answer the live app-info check ($($_.Exception.GetType().Name)). Using the bounded log wait."
         return $false
     }
@@ -69,12 +129,13 @@ function Set-BifrostReadyWaitTimeout {
             `$bifrostReadyStart = [datetime]::UtcNow; `$bifrostReadyProgress = `$bifrostReadyStart; `$bifrostReadySnapshot = ''; `$env:BIFROST_READY_WAIT_EXPIRED = '' # Bifrost readiness timeout start
             `$bifrostSkipReplayedLog = `$false
             `$bifrostSkipCmd = Get-Command -Name Invoke-BifrostSkipReplayedReadyLog -ErrorAction SilentlyContinue
-            if (`$bifrostSkipCmd) { try { `$bifrostSkipReplayedLog = [bool](& `$bifrostSkipCmd -ContainerName `$ContainerName -Token `$Token) } catch { `$bifrostSkipReplayedLog = `$false } }
+            if (`$bifrostSkipCmd) { try { `$bifrostSkipReplayedLog = [bool](& `$bifrostSkipCmd -ContainerName `$ContainerName -Token `$Token -Deadline `$bifrostReadyStart.AddMinutes($timeout)) } catch { `$bifrostSkipReplayedLog = `$false } }
+            if (`$env:BIFROST_READY_WAIT_EXPIRED) { `$success = `$false; return }
             if (`$bifrostSkipReplayedLog -and [datetime]::UtcNow -gt `$bifrostReadyStart.AddMinutes($timeout)) { `$bifrostSkipReplayedLog = `$false } # a late app-info answer does not count
             if (`$bifrostSkipReplayedLog) { `$waitForContainer = `$false } # Bifrost reused container live readiness
             if (`$waitForContainer -and `$InitialSleepSeconds) {
                 Write-AlpacaOutput "Wait for container connection (`$InitialSleepSeconds sec)"
-                Start-Sleep -Seconds `$InitialSleepSeconds
+                Start-Sleep -Milliseconds ([math]::Max(0, [math]::Min(`$InitialSleepSeconds * 1000, (`$bifrostReadyStart.AddMinutes($timeout) - [datetime]::UtcNow).TotalMilliseconds)))
             }
 "@
     Update-BifrostAnchoredScript -Path $readyPath -Marker 'Bifrost readiness timeout start' -Anchor $startAnchor -Replacement $startReplacement
@@ -86,6 +147,26 @@ while (`$waitForContainer) {
                 if (`$bifrostReadyNow -gt `$bifrostReadyProgress.AddMinutes($stall)) { `$env:BIFROST_READY_WAIT_EXPIRED = "Bifrost: container `$ContainerName readiness wait read no new log line for $stall minutes and never saw 'Ready for connections!' (last tail: `$(@(`$content).Count) lines). The replayed log is not a startup signal. Failing the job instead of waiting."; `$success = `$false; return }
 "@
     Update-BifrostAnchoredScript -Path $readyPath -Marker 'Bifrost readiness timeout poll' -Anchor 'while ($waitForContainer) {' -Replacement $pollReplacement
+    $requestReplacement = @"
+# Bifrost cancellable readiness request
+                    `$bifrostRequestDeadline = `$bifrostReadyStart.AddMinutes($timeout)
+                    if (`$bifrostReadyProgress.AddMinutes($stall) -lt `$bifrostRequestDeadline) { `$bifrostRequestDeadline = `$bifrostReadyProgress.AddMinutes($stall) }
+                    try {
+                        `$result = Invoke-BifrostReadyRequest -Command (Get-Command Invoke-AlpacaApiRequest) -Parameters @{ Url = `$apiUrl; Method = 'Get'; Headers = `$headers } -Deadline `$bifrostRequestDeadline -ContainerName `$ContainerName
+                    } catch [TimeoutException] {
+                        `$env:BIFROST_READY_WAIT_EXPIRED = `$_.Exception.Message; `$success = `$false; return
+                    }
+"@
+    Update-BifrostAnchoredScript -Path $readyPath -Marker 'Bifrost cancellable readiness request' -Anchor "`$result = Invoke-AlpacaApiRequest -Url `$apiUrl -Method 'Get' -Headers `$headers" -Replacement $requestReplacement
+    # Poll/retry sleeps also use the remaining total/stall budget.
+    $sleepReplacement = @"
+Start-Sleep -Milliseconds ([math]::Max(0, [math]::Min(`$SleepSeconds * 1000, ((@(`$bifrostReadyStart.AddMinutes($timeout), `$bifrostReadyProgress.AddMinutes($stall)) | Sort-Object | Select-Object -First 1) - [datetime]::UtcNow).TotalMilliseconds))) # Bifrost bounded poll sleep
+"@
+    # This vendor statement occurs in both retry and normal polling paths.
+    foreach ($sleepAnchor in @('                        Start-Sleep -Seconds $SleepSeconds', '                    Start-Sleep -Seconds $SleepSeconds')) {
+        $sleepMarker = if ($sleepAnchor.StartsWith('                        S')) { 'Bifrost bounded retry sleep' } else { 'Bifrost bounded normal sleep' }
+        Update-BifrostAnchoredScript -Path $readyPath -Marker $sleepMarker -Anchor ($sleepAnchor + "`n") -Replacement ($sleepReplacement + " # $sleepMarker`n")
+    }
     # A slow log request can return after the deadline, and a rotating 5,000-line tail can change
     # without growing. Enforce the deadline on the result, and measure progress by content change.
     $snapshotReplacement = @"
