@@ -66,10 +66,11 @@ function Set-BifrostReadyWaitTimeout {
     $startReplacement = @"
             `$takenLines = 0
             `$content = @()
-            `$bifrostReadyStart = [datetime]::UtcNow; `$bifrostReadyProgress = `$bifrostReadyStart; `$bifrostReadyTaken = 0; `$env:BIFROST_READY_WAIT_EXPIRED = '' # Bifrost readiness timeout start
+            `$bifrostReadyStart = [datetime]::UtcNow; `$bifrostReadyProgress = `$bifrostReadyStart; `$bifrostReadySnapshot = ''; `$env:BIFROST_READY_WAIT_EXPIRED = '' # Bifrost readiness timeout start
             `$bifrostSkipReplayedLog = `$false
             `$bifrostSkipCmd = Get-Command -Name Invoke-BifrostSkipReplayedReadyLog -ErrorAction SilentlyContinue
             if (`$bifrostSkipCmd) { try { `$bifrostSkipReplayedLog = [bool](& `$bifrostSkipCmd -ContainerName `$ContainerName -Token `$Token) } catch { `$bifrostSkipReplayedLog = `$false } }
+            if (`$bifrostSkipReplayedLog -and [datetime]::UtcNow -gt `$bifrostReadyStart.AddMinutes($timeout)) { `$bifrostSkipReplayedLog = `$false } # a late app-info answer does not count
             if (`$bifrostSkipReplayedLog) { `$waitForContainer = `$false } # Bifrost reused container live readiness
             if (`$waitForContainer -and `$InitialSleepSeconds) {
                 Write-AlpacaOutput "Wait for container connection (`$InitialSleepSeconds sec)"
@@ -79,12 +80,25 @@ function Set-BifrostReadyWaitTimeout {
     Update-BifrostAnchoredScript -Path $readyPath -Marker 'Bifrost readiness timeout start' -Anchor $startAnchor -Replacement $startReplacement
     $pollReplacement = @"
 while (`$waitForContainer) {
-                if (`$takenLines -gt `$bifrostReadyTaken) { `$bifrostReadyTaken = `$takenLines; `$bifrostReadyProgress = [datetime]::UtcNow } # Bifrost readiness timeout poll
+                # Bifrost readiness timeout poll
                 `$bifrostReadyNow = [datetime]::UtcNow
                 if (`$bifrostReadyNow -gt `$bifrostReadyStart.AddMinutes($timeout)) { `$env:BIFROST_READY_WAIT_EXPIRED = "Bifrost: container `$ContainerName was not ready after $timeout minutes. The replayed container log never showed 'Ready for connections!' and the live service check did not show it ready. Failing the job instead of waiting."; `$success = `$false; return }
                 if (`$bifrostReadyNow -gt `$bifrostReadyProgress.AddMinutes($stall)) { `$env:BIFROST_READY_WAIT_EXPIRED = "Bifrost: container `$ContainerName readiness wait read no new log line for $stall minutes and never saw 'Ready for connections!' (last tail: `$(@(`$content).Count) lines). The replayed log is not a startup signal. Failing the job instead of waiting."; `$success = `$false; return }
 "@
     Update-BifrostAnchoredScript -Path $readyPath -Marker 'Bifrost readiness timeout poll' -Anchor 'while ($waitForContainer) {' -Replacement $pollReplacement
+    # A slow log request can return after the deadline, and a rotating 5,000-line tail can change
+    # without growing. Enforce the deadline on the result, and measure progress by content change.
+    $snapshotReplacement = @"
+# Bifrost readiness snapshot check
+                if ([datetime]::UtcNow -gt `$bifrostReadyStart.AddMinutes($timeout)) { `$env:BIFROST_READY_WAIT_EXPIRED = "Bifrost: container `$ContainerName was not ready after $timeout minutes. The log answer arrived after the deadline and is not accepted. Failing the job instead of waiting."; `$success = `$false; return }
+                `$bifrostSnapshotHash = [BitConverter]::ToString([Security.Cryptography.SHA256]::Create().ComputeHash([Text.Encoding]::UTF8.GetBytes([string] `$result)))
+                if (`$bifrostSnapshotHash -ne `$bifrostReadySnapshot) {
+                    if (`$bifrostReadySnapshot -and (`$content.Length - 1) -le `$takenLines) { `$takenLines = 0 } # rotating full tail: rescan it
+                    `$bifrostReadySnapshot = `$bifrostSnapshotHash; `$bifrostReadyProgress = [datetime]::UtcNow
+                }
+                # Check for Errors, Warnings, Ready-String
+"@
+    Update-BifrostAnchoredScript -Path $readyPath -Marker 'Bifrost readiness snapshot check' -Anchor '# Check for Errors, Warnings, Ready-String' -Replacement $snapshotReplacement
     $endReplacement = @"
 if (`$env:BIFROST_READY_WAIT_EXPIRED) { throw `$env:BIFROST_READY_WAIT_EXPIRED } # Bifrost readiness timeout end
             throw "Errors found during container start"

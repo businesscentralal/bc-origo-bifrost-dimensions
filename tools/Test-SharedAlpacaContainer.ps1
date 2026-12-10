@@ -119,6 +119,12 @@ try {
         switch ($script:logMode) {
             'noise' { return "EntryType : Information`n" }
             'ready' { return "EntryType : Information`nReady for connections!`n" }
+            'rotate' {
+                $lines = 1..5000 | ForEach-Object { 'EntryType : Information' }
+                if ($script:logCalls -ge 2) { $lines[0] = 'Ready for connections!' }
+                return ($lines -join "`n") + "`n"
+            }
+            'slow' { [Threading.Thread]::Sleep(700); return "EntryType : Information`nReady for connections!`n" }
             'full' { return ((1..5000 | ForEach-Object { 'EntryType : Information' }) -join "`n") + "`n" }
         }
     }
@@ -142,6 +148,21 @@ try {
     try { Wait-AlpacaContainerReady -ContainerName 'shared-123' -Token 'token' -SleepSeconds 1 -InitialSleepSeconds 0 } catch { $invalid = $_.Exception.Message }
     Assert ($invalid -like 'Bifrost: container shared-123 readiness wait read no new log line for 0.0005 minutes*') "A replayed full log tail did not fail fast: $invalid"
     Assert ($script:logCalls -gt 0) 'The fallback wait did not read the container log.'
+    # Edge: a full tail that rotates without growing is progress, and its new ready line is found.
+    $script:logCalls = 0
+    $script:logMode = 'rotate'
+    $env:BIFROST_READY_WAIT_EXPIRED = ''
+    . (Get-ReadyWaitRunner 'ready-rotate' 1 0.5)
+    Wait-AlpacaContainerReady -ContainerName 'shared-123' -Token 'token' -SleepSeconds 0 -InitialSleepSeconds 0
+    Assert (-not $env:BIFROST_READY_WAIT_EXPIRED -and $script:logCalls -ge 2) 'A rotating full tail with a new ready line was treated as a stall.'
+    # Edge: a log answer that arrives after the deadline is refused even when it holds the ready line.
+    $script:logCalls = 0
+    $script:logMode = 'slow'
+    $env:BIFROST_READY_WAIT_EXPIRED = ''
+    . (Get-ReadyWaitRunner 'ready-slow' 0.005 1)
+    $late = ''
+    try { Wait-AlpacaContainerReady -ContainerName 'shared-123' -Token 'token' -SleepSeconds 0 -InitialSleepSeconds 0 } catch { $late = $_.Exception.Message }
+    Assert ($late -like '*arrived after the deadline*') "A late ready answer was accepted: $late"
     # Edge: Default keeps the log wait even when app-info would succeed, and a ready line still passes.
     $script:logCalls = 0
     $script:logMode = 'ready'
