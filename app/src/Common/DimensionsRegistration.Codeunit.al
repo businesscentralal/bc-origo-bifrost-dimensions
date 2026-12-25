@@ -19,6 +19,7 @@ codeunit 10076485 "Dimensions Registration ori"
         AppInfo: ModuleInfo;
     begin
         NavApp.GetCurrentModuleInfo(AppInfo);
-        AppRegistry.AddApp(Apps, AppInfo.Id(), CopyStr(AppInfo.Name(), 1, 250), 0);
+        // No HttpClient in app/src; Foundation-owned licensing calls do not require this app's HTTP setting.
+        AppRegistry.AddApp(Apps, AppInfo.Id(), CopyStr(AppInfo.Name(), 1, 250), 0, false);
     end;
 }

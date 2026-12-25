@@ -61,6 +61,44 @@ codeunit 98300 "Dimensions Scaffold Tst ori"
         Assert.AreEqual(1, TempApps.Count(), 'Repeated discovery must not duplicate the application.');
         TempApps.FindFirst();
         Assert.AreEqual(0, TempApps."Setup Page Id", 'The scaffold has no setup page.');
+        Assert.IsFalse(TempApps."Http Required", 'Repeated discovery must retain the app HTTP requirement.');
+    end;
+
+    /// <summary>Checks that Dimensions does not require HTTP in the English setup registry.</summary>
+    [Test]
+    procedure Scenario_AC02_AC03_NoHttpRequiredEnglish()
+    begin
+        // Story #47, AC02/AC03 | Time: neither Today nor WorkDate | Risk: Foundation registry contract.
+        VerifyHttpNotRequired(1033);
+    end;
+
+    /// <summary>Checks that Dimensions does not require HTTP in the Icelandic setup registry.</summary>
+    [Test]
+    procedure Scenario_AC02_AC03_NoHttpRequiredIcelandic()
+    begin
+        // Story #47, AC02/AC03 | Time: neither Today nor WorkDate | Risk: Foundation registry contract.
+        VerifyHttpNotRequired(1039);
+    end;
+
+    local procedure VerifyHttpNotRequired(LanguageId: Integer)
+    var
+        TempApps: Record "Registered App ori" temporary;
+        AppRegistry: Codeunit "App Registry ori";
+        PreviousLanguage: Integer;
+    begin
+        // [GIVEN] The installed app and the requested setup language.
+        Initialize();
+        PreviousLanguage := GlobalLanguage();
+        GlobalLanguage(LanguageId);
+
+        // [WHEN] Foundation invokes the real registration subscriber.
+        AppRegistry.GetApps(TempApps);
+        GlobalLanguage(PreviousLanguage);
+
+        // [THEN] The registry excludes Dimensions from the wizard's HTTP prerequisites.
+        Assert.IsTrue(TempApps.Get(AppUnderTestId), 'Dimensions must be present in the setup registry.');
+        Assert.IsFalse(TempApps."Http Required", 'Dimensions must not require outbound HTTP in either language.');
+        Assert.AreEqual(0, TempApps."Setup Page Id", 'Dimensions must not introduce its own setup page.');
     end;
 
     /// <summary>Exercises licence-administrator setup access in English.</summary>
@@ -92,6 +130,7 @@ codeunit 98300 "Dimensions Scaffold Tst ori"
         IsEditable: Boolean;
         CanWriteSetup: Boolean;
         IsRegistered: Boolean;
+        HttpRequired: Boolean;
     begin
         // [GIVEN] An installed app and an initialized setup, with permission mocking active.
         Assert.IsTrue(PermissionsMock.IsStarted(), 'The test runner must enable permission mocking.');
@@ -113,11 +152,13 @@ codeunit 98300 "Dimensions Scaffold Tst ori"
         SetupPage.Close();
         AppRegistry.GetApps(TempApps);
         IsRegistered := TempApps.Get(AppId);
+        HttpRequired := TempApps."Http Required";
         LowerPermissions.SetOutsideO365Scope();
         GlobalLanguage(PreviousLanguage);
 
         // [THEN] Registration succeeds while the administrator boundary remains intact.
         Assert.IsTrue(IsRegistered, 'Bifrost Dimensions must be registered for the licence administrator.');
+        Assert.IsFalse(HttpRequired, 'Restricted registration must not require HTTP for Dimensions.');
         Assert.IsFalse(IsEditable, 'A licence administrator must not edit Bifrost Setup.');
         Assert.IsFalse(CanWriteSetup, 'Opening setup must not grant direct setup-write permission.');
     end;
