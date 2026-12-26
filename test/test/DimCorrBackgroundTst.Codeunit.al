@@ -162,9 +162,21 @@ codeunit 98370 "Dim Corr Background Tst ori"
         Commit();
     end;
 
-    /// <summary>AC2: a failure in batch two marks the correction Failed with the error and keeps batch one logged.</summary>
+    /// <summary>AC2: in both languages, a failure in batch two marks the correction Failed with the error and keeps batch one logged.</summary>
     [Test]
     procedure Scenario_AC02_FailureKeepsCompletedBatchesLogged()
+    var
+        SavedLanguage: Integer;
+    begin
+        SavedLanguage := GlobalLanguage();
+        GlobalLanguage(1033);
+        VerifyFailureKeepsCompletedBatchesLogged('batch 2');
+        GlobalLanguage(1039);
+        VerifyFailureKeepsCompletedBatchesLogged('lotu 2');
+        GlobalLanguage(SavedLanguage);
+    end;
+
+    local procedure VerifyFailureKeepsCompletedBatchesLogged(ExpectedBatchText: Text)
     var
         GLEntry: Record "G/L Entry";
         Correction: Record "Dimension Correction ori";
@@ -192,7 +204,7 @@ codeunit 98370 "Dim Corr Background Tst ori"
         // [THEN] The correction is Failed with the error, batch one stays written and logged, the rest is untouched
         Correction.Get(Reply.GetInteger('correctionNo'));
         Assert.AreEqual(Correction.Status::Failed, Correction.Status, 'Log status');
-        Assert.IsTrue(StrPos(Correction.Error, 'batch 2') > 0, 'Names the batch: ' + Correction.Error);
+        Assert.IsTrue(StrPos(Correction.Error, ExpectedBatchText) > 0, 'Names the batch: ' + Correction.Error);
         Assert.IsTrue(StrPos(Correction.Error, 'Injected test failure') > 0, 'Carries the error: ' + Correction.Error);
         CorrectionLine.SetRange("Correction No.", Correction."Entry No.");
         Assert.AreEqual(1, CorrectionLine.Count(), 'The completed batch stays logged');
@@ -211,9 +223,21 @@ codeunit 98370 "Dim Corr Background Tst ori"
         Commit();
     end;
 
-    /// <summary>AC2: a background correction whose rows changed after queuing is Failed and writes nothing.</summary>
+    /// <summary>AC2: in both languages, a background correction whose rows changed after queuing is Failed and writes nothing.</summary>
     [Test]
     procedure Scenario_AC02_StaleBackgroundCorrectionFails()
+    var
+        SavedLanguage: Integer;
+    begin
+        SavedLanguage := GlobalLanguage();
+        GlobalLanguage(1033);
+        VerifyStaleBackgroundCorrectionFails('no longer matches');
+        GlobalLanguage(1039);
+        VerifyStaleBackgroundCorrectionFails('passar ekki lengur');
+        GlobalLanguage(SavedLanguage);
+    end;
+
+    local procedure VerifyStaleBackgroundCorrectionFails(ExpectedStaleText: Text)
     var
         GLEntry: Record "G/L Entry";
         Correction: Record "Dimension Correction ori";
@@ -240,7 +264,7 @@ codeunit 98370 "Dim Corr Background Tst ori"
         // [THEN] Failed with the stale error and nothing written
         Correction.Get(Reply.GetInteger('correctionNo'));
         Assert.AreEqual(Correction.Status::Failed, Correction.Status, 'Log status');
-        Assert.IsTrue(StrPos(Correction.Error, 'no longer matches') > 0, 'Stale error: ' + Correction.Error);
+        Assert.IsTrue(StrPos(Correction.Error, ExpectedStaleText) > 0, 'Stale error: ' + Correction.Error);
         CorrectionLine.SetRange("Correction No.", Correction."Entry No.");
         Assert.AreEqual(0, CorrectionLine.Count(), 'Nothing logged');
         GLEntry.Get(Entries[1]);
