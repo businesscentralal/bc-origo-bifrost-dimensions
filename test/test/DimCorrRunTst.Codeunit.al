@@ -371,7 +371,7 @@ codeunit 98350 "Dim Corr Run Tst ori"
     [Test]
     procedure Scenario_Issue28_AC05_SharedReaderSkipsMaxRows()
     var
-        TempArgument: Record "Message Argument ori";
+        TempArgument: Record "Message Argument ori" temporary;
         Impl: Codeunit "Dim Corr Run Impl ori";
         Reply: JsonObject;
         Request: JsonObject;
