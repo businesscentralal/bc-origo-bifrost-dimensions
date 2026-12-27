@@ -185,6 +185,27 @@ codeunit 10076493 "Dim Target Registry ori" implements "Dim. Correction Target o
         exit(TableExists(Token.AsValue().AsInteger()));
     end;
 
+    /// <summary>Tells whether the rows of a registry value are identified by a number (ledger entries) and not by a text key (documents).</summary>
+    /// <param name="Target">An available registry value.</param>
+    /// <returns>True when the key field is a whole number.</returns>
+    procedure HasNumericKey(Target: Enum "Dim. Correction Target ori") IsNumeric: Boolean
+    var
+        RecRef: RecordRef;
+        Implementation: Interface "Dim. Correction Target ori";
+        Descriptor: JsonObject;
+        KeyField: Text;
+        Index: Integer;
+    begin
+        Implementation := Target;
+        Descriptor := Implementation.Describe(Target);
+        KeyField := Descriptor.GetText('keyField');
+        RecRef.Open(Descriptor.GetInteger('tableNo'));
+        for Index := 1 to RecRef.FieldCount() do
+            if RecRef.FieldIndex(Index).Name() = KeyField then
+                IsNumeric := RecRef.FieldIndex(Index).Type() in [FieldType::Integer, FieldType::BigInteger];
+        RecRef.Close();
+    end;
+
     /// <summary>Returns the registry name of a supported table, as used in target. A document line table carries its document's name plus Line.</summary>
     /// <param name="TableNo">The table number, for example from the correction log.</param>
     /// <returns>The registry name; the table number as text when no registry value describes the table.</returns>

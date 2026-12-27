@@ -23,6 +23,7 @@ permissionset 98301 "Dim Setup Test ori"
         codeunit "Dim App Status Tst ori" = X,
         codeunit "Dim Corr Preview Tst ori" = X,
         codeunit "Dim Corr Run Tst ori" = X,
+        codeunit "Dim Unknown Key Tst ori" = X,
         codeunit "Library Assert" = X,
         codeunit "Library - Lower Permissions" = X,
         codeunit "Permissions Mock" = X;

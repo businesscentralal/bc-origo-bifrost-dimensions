@@ -232,7 +232,10 @@ codeunit 10076500 "Dim Corr Preview Impl ori" implements "Msg Interface ori", "M
         Index: Integer;
         KeyIndex: Integer;
         Path: Text;
+        KeyText: Text;
         ItemIsValid: Boolean;
+        TargetIsKnown: Boolean;
+        KeyIsNumeric: Boolean;
         SelectionPathLbl: Label 'selection[%1]', Locked = true;
         SelectionEntryPathLbl: Label '%1.entryNos[%2]', Locked = true;
     begin
@@ -248,6 +251,7 @@ codeunit 10076500 "Dim Corr Preview Impl ori" implements "Msg Interface ori", "M
             TargetName := '';
             DocumentNo := '';
             ItemIsValid := true;
+            TargetIsKnown := false;
             if not Item.IsObject() then
                 Argument.AddError(Enum::"Bifrost Error Code ori"::InvalidParameterFormat, StrSubstNo(FormatLbl, Path), Path, Check.Received(Item), ObjectExpectedLbl, FormatNextLbl)
             else begin
@@ -268,7 +272,8 @@ codeunit 10076500 "Dim Corr Preview Impl ori" implements "Msg Interface ori", "M
                     if not Registry.FindTarget(TargetName, Target) then begin
                         ItemIsValid := false;
                         Check.AddUnknownTarget(Argument, Path + '.target', TargetName);
-                    end;
+                    end else
+                        TargetIsKnown := true;
                 if TargetName <> '' then
                     Normalized.Add('target', TargetName);
                 if DocumentNo <> '' then
@@ -279,6 +284,8 @@ codeunit 10076500 "Dim Corr Preview Impl ori" implements "Msg Interface ori", "M
                         Argument.AddError(Enum::"Bifrost Error Code ori"::InvalidParameter, SelectionItemLbl, Path + '.entryNos', Check.Received(Keys), SelectionExpectedLbl, SelectionItemNextLbl);
                     end else begin
                         KeyIndex := 0;
+                        if TargetIsKnown then
+                            KeyIsNumeric := Registry.HasNumericKey(Target);
                         foreach KeyItem in Keys.AsArray() do begin
                             KeyIndex += 1;
                             if (not KeyItem.IsValue()) or KeyItem.AsValue().IsNull() then begin
@@ -287,9 +294,13 @@ codeunit 10076500 "Dim Corr Preview Impl ori" implements "Msg Interface ori", "M
                             end else begin
                                 KeyItem.WriteTo(Serialized);
                                 if CopyStr(Serialized, 1, 1) = '"' then
-                                    NormalizedKeys.Add(KeyItem.AsValue().AsText())
+                                    KeyText := KeyItem.AsValue().AsText()
                                 else
-                                    NormalizedKeys.Add(Serialized);
+                                    KeyText := Serialized;
+                                NormalizedKeys.Add(KeyText);
+                                if TargetIsKnown then
+                                    if not CheckKey(Argument, Target, KeyIsNumeric, KeyItem, KeyText, StrSubstNo(SelectionEntryPathLbl, Path, KeyIndex)) then
+                                        ItemIsValid := false;
                             end;
                         end;
                         Normalized.Add('entryNos', NormalizedKeys);
@@ -303,6 +314,22 @@ codeunit 10076500 "Dim Corr Preview Impl ori" implements "Msg Interface ori", "M
                     Selection.Add(Normalized);
             end;
         end;
+    end;
+
+    local procedure CheckKey(var Argument: Record "Message Argument ori"; Target: Enum "Dim. Correction Target ori"; KeyIsNumeric: Boolean; KeyItem: JsonToken; KeyText: Text; Path: Text): Boolean
+    var
+        Check: Codeunit "Dim Request Check ori";
+        Number: Integer;
+        NotFinished: Boolean;
+    begin
+        if KeyIsNumeric and not Check.ReadWholeNumber(KeyText, Number) then begin
+            Check.AddKeyFormat(Argument, Path, KeyItem, Format(Target));
+            exit(false);
+        end;
+        if Engine.KeyExists(Target, KeyText, NotFinished) then
+            exit(true);
+        Check.AddUnknownKey(Argument, Path, KeyItem, Format(Target), NotFinished);
+        exit(false);
     end;
 
     local procedure ReadChanges(var Argument: Record "Message Argument ori"; Items: JsonArray)
@@ -433,7 +460,7 @@ codeunit 10076500 "Dim Corr Preview Impl ori" implements "Msg Interface ori", "M
         Contracts: Codeunit "Msg Contract Mgt ori";
         Parameter: JsonObject;
     begin
-        Parameters.Add(Contracts.Parameter('selection', 'array', true, 'Array of {target, entryNos} (keys of one registry table; a document header cascades to its lines) and/or {documentNo, target} (header, lines and ledger entries of the document). Registry names: ' + Registry.ValidNames() + '.'));
+        Parameters.Add(Contracts.Parameter('selection', 'array', true, 'Array of {target, entryNos} (keys of one registry table, each must exist; a document header cascades to its lines) and/or {documentNo, target} (header, lines and ledger entries of the document). Registry names: ' + Registry.ValidNames() + '.'));
         Parameters.Add(Contracts.Parameter('allowPartial', 'boolean', false, PartialParameterLbl));
         Parameters.Add(Contracts.Parameter('changes', 'array', true, 'Array of {code, action, value}. action "set" replaces or adds the value; "remove" deletes the dimension from the set.'));
         Parameters.Add(Contracts.Parameter('reason', 'string', false, 'Why the correction is made. Required when the setup has requireReason true (Dimensions.Setup.Get).'));
@@ -496,7 +523,8 @@ codeunit 10076500 "Dim Corr Preview Impl ori" implements "Msg Interface ori", "M
     begin
         Errors.Add(Contracts.ErrorEntry(Enum::"Bifrost Error Code ori"::MissingParameter, 'selection or changes is missing, or reason is missing while the setup requires it.', 'Send the missing parameter; read requireReason with Dimensions.Setup.Get.'));
         Errors.Add(Contracts.ErrorEntry(Enum::"Bifrost Error Code ori"::InvalidParameter, 'Unknown target, a selection item or change without the needed fields, an unknown action, maxRows outside 1-100000, or more rows than maxRows (nextStep "narrow the selection").', 'Follow the parameters chapter; nothing was corrected.'));
-        Errors.Add(Contracts.ErrorEntry(Enum::"Bifrost Error Code ori"::InvalidParameterFormat, 'A parameter has the wrong type.', FormatNextLbl));
+        Errors.Add(Contracts.ErrorEntry(Enum::"Bifrost Error Code ori"::InvalidParameterFormat, 'A parameter has the wrong type, or a key in entryNos of a ledger target is not a whole number.', FormatNextLbl));
+        Errors.Add(Contracts.ErrorEntry(Enum::"Bifrost Error Code ori"::RecordNotFound, 'A key in entryNos has no row in the target, or is a production order that is not finished. parameter names the key, for example selection[1].entryNos[2]. The whole request is refused, without previewToken, also with allowPartial.', 'Find valid keys with Dimensions.Entries.Find.'));
         Errors.Add(Contracts.ErrorEntry(Enum::"Bifrost Error Code ori"::MultipleErrors, 'Two or more request values are wrong. Every problem is listed in errors[] with its parameter path (for example changes[1].action), the value received and what was expected.', 'Fix every listed parameter and send the request again.'));
         exit(true);
     end;

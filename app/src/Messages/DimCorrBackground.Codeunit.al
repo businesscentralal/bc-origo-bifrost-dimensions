@@ -15,6 +15,7 @@ codeunit 10076520 "Dim Corr Background ori"
     var
         DocumentRefusedLbl: Label 'A document is refused. Nothing was written. Fix the refused rows, or submit a new request with allowPartial: true. Refused rows: %1', Comment = '%1 = document verdicts; is-IS=Skjali er hafnað. Ekkert var skrifað. Lagaðu línurnar sem var hafnað eða sendu nýja beiðni með allowPartial: true. Línur sem var hafnað: %1';
         StaleLbl: Label 'The rows changed after the correction was queued: the preview token no longer matches. Nothing further was written.', Comment = 'is-IS=Línurnar breyttust eftir að leiðréttingin var sett í bið: forskoðunarlykillinn passar ekki lengur. Engu var skrifað til viðbótar.';
+        MissingKeysLbl: Label 'Selected rows no longer exist. Nothing was written. Missing keys: %1', Comment = '%1 = comma separated table names and keys; is-IS=Valdar línur eru ekki lengur til. Ekkert var skrifað. Lyklar sem vantar: %1';
         TooManyLbl: Label 'The selection has more than %1 rows.', Comment = '%1 = rows; is-IS=Valið inniheldur fleiri en %1 línur.';
         BatchFailedLbl: Label 'The background correction stopped in batch %1: %2', Comment = '%1 = batch number, %2 = the error; is-IS=Bakgrunnsleiðréttingin stöðvaðist í lotu %1: %2';
         RequestMissingLbl: Label 'The stored request of the correction is missing.', Comment = 'is-IS=Vistuð beiðni leiðréttingarinnar vantar.';
@@ -67,6 +68,10 @@ codeunit 10076520 "Dim Corr Background ori"
             MarkFailed(CorrectionNo, StrSubstNo(TooManyLbl, 100000));
             exit(false);
         end;
+        if Engine.GetMissingKeys().Count() > 0 then begin
+            MarkFailed(CorrectionNo, StrSubstNo(MissingKeysLbl, JoinTexts(Engine.GetMissingKeys())));
+            exit(false);
+        end;
         if Preview.GetText('previewToken') <> StoredToken then begin
             MarkFailed(CorrectionNo, StaleLbl);
             exit(false);
@@ -109,6 +114,19 @@ codeunit 10076520 "Dim Corr Background ori"
         Correction.Error := CopyStr(ErrorText, 1, MaxStrLen(Correction.Error));
         Correction.Modify(false);
         Commit();
+    end;
+
+    local procedure JoinTexts(Texts: List of [Text]): Text
+    var
+        Joined: TextBuilder;
+        Item: Text;
+    begin
+        foreach Item in Texts do begin
+            if Joined.Length() > 0 then
+                Joined.Append(', ');
+            Joined.Append(Item);
+        end;
+        exit(Joined.ToText());
     end;
 
     local procedure WriteBatch(CorrectionNo: Integer; Batch: JsonArray; ChangedCodes: List of [Text]; LineOffset: Integer; BatchNo: Integer; var GLEntryCorrected: Boolean): Boolean

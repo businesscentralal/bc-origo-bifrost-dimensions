@@ -496,6 +496,7 @@ codeunit 10076494 "Dimensions Find Impl ori" implements "Msg Interface ori", "Ms
         Token: JsonToken;
         Target: Enum "Dim. Correction Target ori";
         TextsAreValid: Boolean;
+        KeyIsNumeric: Boolean;
         DatesAreValid: Boolean;
     begin
         Request := Argument.GetRequestJson();
@@ -514,7 +515,9 @@ codeunit 10076494 "Dimensions Find Impl ori" implements "Msg Interface ori", "Ms
                     Argument.AddError(Enum::"Bifrost Error Code ori"::MissingParameter, TargetMissingLbl, 'target', '', TargetExpectedLbl, TargetNextStepLbl);
             end else
                 if not Registry.FindTarget(TargetName, Target) then
-                    Check.AddUnknownTarget(Argument, 'target', TargetName);
+                    Check.AddUnknownTarget(Argument, 'target', TargetName)
+                else
+                    KeyIsNumeric := Registry.HasNumericKey(Target);
         PostingDateFrom := 0D;
         PostingDateTo := 0D;
         DatesAreValid := DateReader.TryReadDate(Argument, Request, 'postingDateFrom', false, PostingDateFrom);
@@ -533,7 +536,7 @@ codeunit 10076494 "Dimensions Find Impl ori" implements "Msg Interface ori", "Ms
             if not Token.IsArray() then
                 Argument.AddError(Enum::"Bifrost Error Code ori"::InvalidParameterFormat, StrSubstNo(FormatLbl, 'entryNos'), 'entryNos', Check.Received(Token), ArrayExpectedLbl, FormatNextStepLbl)
             else
-                ReadEntryNos(Argument, Token.AsArray(), TextsAreValid);
+                ReadEntryNos(Argument, Token.AsArray(), TextsAreValid, KeyIsNumeric);
         exit(Check.Finish(Argument));
     end;
 
@@ -617,13 +620,14 @@ codeunit 10076494 "Dimensions Find Impl ori" implements "Msg Interface ori", "Ms
         end;
     end;
 
-    local procedure ReadEntryNos(var Argument: Record "Message Argument ori"; Items: JsonArray; TextsAreValid: Boolean)
+    local procedure ReadEntryNos(var Argument: Record "Message Argument ori"; Items: JsonArray; TextsAreValid: Boolean; KeyIsNumeric: Boolean)
     var
         Check: Codeunit "Dim Request Check ori";
         Item: JsonToken;
         Serialized: Text;
         KeyText: Text;
         Index: Integer;
+        Number: Integer;
         EntryNoPathLbl: Label 'entryNos[%1]', Locked = true;
     begin
         if TextsAreValid and (TargetName = '') then begin
@@ -644,7 +648,10 @@ codeunit 10076494 "Dimensions Find Impl ori" implements "Msg Interface ori", "Ms
                     KeyText := Item.AsValue().AsText()
                 else
                     KeyText := Serialized;
-                EntryKeys.Add(KeyText);
+                if KeyIsNumeric and not Check.ReadWholeNumber(KeyText, Number) then
+                    Check.AddKeyFormat(Argument, StrSubstNo(EntryNoPathLbl, Index), Item, TargetName)
+                else
+                    EntryKeys.Add(KeyText);
             end;
         end;
     end;
@@ -728,7 +735,7 @@ codeunit 10076494 "Dimensions Find Impl ori" implements "Msg Interface ori", "Ms
     begin
         Errors.Add(Contracts.ErrorEntry(Enum::"Bifrost Error Code ori"::MissingParameter, 'Neither target nor documentNo is given.', 'Send target, or documentNo to search every table.'));
         Errors.Add(Contracts.ErrorEntry(Enum::"Bifrost Error Code ori"::InvalidParameter, 'Unknown target (the valid names are listed), unknown dimension code, postingDateFrom after postingDateTo, maxRows outside 1-1000, or invalid entryNos.', 'Follow the parameters chapter; nothing was written.'));
-        Errors.Add(Contracts.ErrorEntry(Enum::"Bifrost Error Code ori"::InvalidParameterFormat, 'A parameter has the wrong type or date format.', 'Send text, YYYY-MM-DD dates and arrays as described.'));
+        Errors.Add(Contracts.ErrorEntry(Enum::"Bifrost Error Code ori"::InvalidParameterFormat, 'A parameter has the wrong type or date format, or a key in entryNos of a ledger target is not a whole number. A whole number without a row is not an error: the answer is Success with rowCount 0.', 'Send text, YYYY-MM-DD dates and arrays as described.'));
         Errors.Add(Contracts.ErrorEntry(Enum::"Bifrost Error Code ori"::MultipleErrors, 'Two or more request values are wrong. Every problem is listed in errors[] with its parameter path (for example changes[1].action), the value received and what was expected.', 'Fix every listed parameter and send the request again.'));
         exit(true);
     end;

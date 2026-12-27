@@ -100,6 +100,7 @@ codeunit 10076501 "Dim Corr. Engine ori"
     var
         Registry: Codeunit "Dim Target Registry ori";
         DimensionManagement: Codeunit DimensionManagement;
+        MissingKeys: List of [Text];
         ChangeCodes: List of [Text];
         ChangeActions: List of [Text];
         ChangeValues: List of [Text];
@@ -345,31 +346,74 @@ codeunit 10076501 "Dim Corr. Engine ori"
         Descriptor := Implementation.Describe(Target);
     end;
 
-    local procedure ProcessKey(Descriptor: JsonObject; KeyText: Text)
+    /// <summary>Tells whether a key names a row that a correction can select.</summary>
+    /// <param name="Target">An available registry value.</param>
+    /// <param name="KeyText">The entry number or document number.</param>
+    /// <param name="NotFinished">Receives true when the row exists but its status keeps it out of the selection.</param>
+    /// <returns>True when the row exists and can be selected.</returns>
+    procedure KeyExists(Target: Enum "Dim. Correction Target ori"; KeyText: Text; var NotFinished: Boolean) Found: Boolean
     var
         RecRef: RecordRef;
-        FieldRef: FieldRef;
+        Descriptor: JsonObject;
         Fields: Dictionary of [Text, Integer];
-        IntegerKey: Integer;
     begin
+        NotFinished := false;
+        Descriptor := Describe(Target);
         RecRef.Open(Descriptor.GetInteger('tableNo'));
         MapFields(RecRef, Fields);
+        if FilterKey(RecRef, Fields, Descriptor, KeyText) then
+            if not RecRef.IsEmpty() then begin
+                FilterStatus(RecRef, Fields, Descriptor);
+                Found := not RecRef.IsEmpty();
+                NotFinished := not Found;
+            end;
+        RecRef.Close();
+    end;
+
+    /// <summary>Returns the selected keys that had no row in the last preview, each with its registry name.</summary>
+    /// <returns>The missing keys, for example G/L Entry 123.</returns>
+    procedure GetMissingKeys(): List of [Text]
+    begin
+        exit(MissingKeys);
+    end;
+
+    local procedure FilterKey(var RecRef: RecordRef; Fields: Dictionary of [Text, Integer]; Descriptor: JsonObject; KeyText: Text): Boolean
+    var
+        Check: Codeunit "Dim Request Check ori";
+        FieldRef: FieldRef;
+        IntegerKey: Integer;
+    begin
         FieldRef := RecRef.Field(Fields.Get(Descriptor.GetText('keyField')));
         if FieldRef.Type() in [FieldType::Integer, FieldType::BigInteger] then begin
-            if not Evaluate(IntegerKey, KeyText) then
-                exit;
+            if not Check.ReadWholeNumber(KeyText, IntegerKey) then
+                exit(false);
             FieldRef.SetRange(IntegerKey);
         end else begin
             if StrLen(KeyText) > FieldRef.Length() then
-                exit;
+                exit(false);
             FieldRef.SetRange(KeyText);
         end;
-        FilterStatus(RecRef, Fields, Descriptor);
-        if RecRef.FindFirst() then begin
+        exit(true);
+    end;
+
+    local procedure ProcessKey(Descriptor: JsonObject; KeyText: Text)
+    var
+        RecRef: RecordRef;
+        Fields: Dictionary of [Text, Integer];
+        Found: Boolean;
+    begin
+        RecRef.Open(Descriptor.GetInteger('tableNo'));
+        MapFields(RecRef, Fields);
+        if FilterKey(RecRef, Fields, Descriptor, KeyText) then begin
+            FilterStatus(RecRef, Fields, Descriptor);
+            Found := RecRef.FindFirst();
+        end;
+        if Found then begin
             AddRow(RecRef, Fields, Descriptor, false, '');
             if Descriptor.GetText('kind') = 'Document' then
                 CascadeLines(RecRef, Fields, Descriptor);
-        end;
+        end else
+            MissingKeys.Add(Descriptor.GetText('name') + ' ' + KeyText);
         RecRef.Close();
     end;
 
