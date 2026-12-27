@@ -35,6 +35,7 @@ codeunit 98304 "Dim Unknown Key Tst ori"
         ValueBTok: Label 'XKB', Locked = true;
         DocumentTok: Label 'XDIMK-001', Locked = true;
         BodyTok: Label '{"selection":[%1],"changes":[{"code":"XDIMK","action":"set","value":"XKB"}],"reason":"Issue 52"%2}', Locked = true;
+        RemoveBodyTok: Label '{"selection":[%1],"changes":[{"code":"XDIMK","action":"remove"}],"reason":"Issue 52"}', Locked = true;
         ItemTok: Label '{"target":"%1","entryNos":[%2]}', Locked = true;
 
     /// <summary>AC1: an entry number without a row is RecordNotFound, in English and Icelandic, without rows and previewToken.</summary>
@@ -379,7 +380,7 @@ codeunit 98304 "Dim Unknown Key Tst ori"
         LowerPermissions.AddPermissionSet('D365 READ');
         LowerPermissions.AddPermissionSet('Dim Setup Test ori');
         Refused := InvokeSync(Enum::"Message Type ori"::"Dimensions.Correction.Preview", StrSubstNo(BodyTok, GLItem(AbsentText), ''));
-        Found := InvokeSync(Enum::"Message Type ori"::"Dimensions.Correction.Preview", StrSubstNo(BodyTok, GLItem(Format(EntryNo, 0, 9)), ''));
+        Found := InvokeSync(Enum::"Message Type ori"::"Dimensions.Correction.Preview", StrSubstNo(RemoveBodyTok, GLItem(Format(EntryNo, 0, 9))));
         LowerPermissions.SetOutsideO365Scope();
         AssertUnknownKey(Refused, 'selection[1].entryNos[1]', AbsentText);
         AssertSuccess(Found);
