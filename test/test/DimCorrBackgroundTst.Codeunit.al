@@ -712,7 +712,7 @@ codeunit 98370 "Dim Corr Background Tst ori"
         BindSubscription(SkipTask);
 
         // Example 1: one row is corrected in the request
-        Reply := RunExample(Examples.GetObject(0), true);
+        Reply := RunExample(Examples.GetObject(0), true, LanguageId);
         Documented := Examples.GetObject(0).GetObject('response');
         Assert.AreEqual('Success', Reply.GetText('status'), Format(Reply));
         Assert.AreEqual(1, Reply.GetInteger('rowCount'), Format(Reply));
@@ -721,7 +721,7 @@ codeunit 98370 "Dim Corr Background Tst ori"
         Assert.AreEqual(PublishedReason(Examples.GetObject(0)), Correction.Reason, 'Logged reason of example 1');
 
         // Example 2: three rows exceed the threshold of 2 and run in the background
-        Reply := RunExample(Examples.GetObject(1), true);
+        Reply := RunExample(Examples.GetObject(1), true, LanguageId);
         Documented := Examples.GetObject(1).GetObject('response');
         Assert.AreEqual('Running', Reply.GetText('status'), Format(Reply));
         Assert.AreEqual(3, Reply.GetInteger('rowCount'), Format(Reply));
@@ -732,7 +732,7 @@ codeunit 98370 "Dim Corr Background Tst ori"
         Assert.AreEqual(PublishedReason(Examples.GetObject(1)), Correction.Reason, 'Logged reason of example 2');
 
         // Example 3: the published old token is refused
-        Reply := RunExample(Examples.GetObject(2), false);
+        Reply := RunExample(Examples.GetObject(2), false, LanguageId);
         Documented := Examples.GetObject(2).GetObject('response');
         Assert.AreEqual('Error', Reply.GetText('status'), Format(Reply));
         Assert.AreEqual('PreconditionFailed', Reply.GetText('code'), Format(Reply));
@@ -747,7 +747,7 @@ codeunit 98370 "Dim Corr Background Tst ori"
         AssertNoCorrectionLogFromThisRun();
     end;
 
-    local procedure RunExample(Example: JsonObject; FreshToken: Boolean): JsonObject
+    local procedure RunExample(Example: JsonObject; FreshToken: Boolean; LanguageId: Integer): JsonObject
     var
         Data: JsonObject;
         PreviewData: JsonObject;
@@ -770,11 +770,28 @@ codeunit 98370 "Dim Corr Background Tst ori"
         if FreshToken then begin
             PreviewData := Data.Clone().AsObject();
             PreviewData.Remove('previewToken');
-            Preview := Invoke(Enum::"Message Type ori"::"Dimensions.Correction.Preview", Format(PreviewData));
+            Preview := InvokeInLanguage(Enum::"Message Type ori"::"Dimensions.Correction.Preview", Format(PreviewData), LanguageId);
             Assert.AreEqual('Success', Preview.GetText('status'), Format(Preview));
             Data.Replace('previewToken', Preview.GetText('previewToken'));
         end;
-        exit(Invoke(Enum::"Message Type ori"::"Dimensions.Correction.Run", Format(Data)));
+        exit(InvokeInLanguage(Enum::"Message Type ori"::"Dimensions.Correction.Run", Format(Data), LanguageId));
+    end;
+
+    local procedure InvokeInLanguage(MessageType: Enum "Message Type ori"; Body: Text; LanguageId: Integer) Reply: JsonObject
+    var
+        Dispatcher: Codeunit "Dispatcher ori";
+        Request: BigText;
+        Response: BigText;
+        EmptyTaskId: Guid;
+        MessageId: Guid;
+        ResponseTime: Duration;
+        ResponseType: Text[100];
+        TextResponse: Text;
+    begin
+        Request.AddText(Body);
+        Dispatcher.EnqueueAndProcess(MessageType, Enum::"Message Version ori"::"1.0", '', 'XDIMTST', 'application/json', Request, EmptyTaskId, LanguageId, MessageId, Response, ResponseType, ResponseTime);
+        Response.GetSubText(TextResponse, 1);
+        Assert.IsTrue(Reply.ReadFrom(TextResponse), 'Structured dispatch response');
     end;
 
     local procedure AssertDocumentedCounts(Documented: JsonObject; Reply: JsonObject)
