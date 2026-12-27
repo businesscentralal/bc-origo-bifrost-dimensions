@@ -49,6 +49,8 @@ Tests: 98300-98399
 | Test codeunit | 98300 | Dimensions Scaffold Tst ori |
 | Test codeunit | 98320 | Dim Setup Msg Tst ori |
 | Test permission set | 98301 | Dim Setup Test ori |
+| Test codeunit | 98301 | Dim Refusal Tst ori (must run before 98302, see its summary) |
+| Test permission set | 98302 | Dim Refusal Test ori (ledger read without a Dimensions set, #53) |
 | Test codeunit | 98302 | Dim Entries Find Tst ori |
 | Codeunit | 10076520 | Dim Corr Background ori |
 | Codeunit | 10076521 | Dim Correction Get Impl ori |
