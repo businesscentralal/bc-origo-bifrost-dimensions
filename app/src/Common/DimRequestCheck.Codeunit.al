@@ -18,6 +18,50 @@ codeunit 10076526 "Dim Request Check ori"
         DidYouMeanNextLbl: Label 'Send the target as "%1", or one of the other valid names exactly as listed.', Comment = '%1 = closest registry name; is-IS=Sendu markmiðið sem "%1", eða eitt af hinum gildu heitunum nákvæmlega eins og þau eru skráð.';
         TargetExpectedLbl: Label 'a registry name from Dimensions.Entries.Find', Comment = 'is-IS=heiti úr skránni í Dimensions.Entries.Find';
 
+        KeyFormatLbl: Label 'A key of %1 is an entry number, which is a whole number.', Comment = '%1 = registry name of the table; is-IS=Lykill í %1 er færslunúmer, sem er heiltala.';
+        KeyFormatExpectedLbl: Label 'a whole number, as a number or as text', Comment = 'is-IS=heiltala, sem tala eða texti';
+        KeyFormatNextLbl: Label 'Send the entry numbers of %1, for example 123 or "123". Find them with Dimensions.Entries.Find.', Comment = '%1 = registry name of the table; is-IS=Sendu færslunúmer úr %1, til dæmis 123 eða "123". Finndu þau með Dimensions.Entries.Find.';
+        KeyUnknownLbl: Label 'The key %1 does not exist in %2.', Comment = '%1 = the key, %2 = registry name of the table; is-IS=Lykillinn %1 er ekki til í %2.';
+        KeyUnknownNextLbl: Label 'Find valid keys with Dimensions.Entries.Find and send the request again. Nothing was corrected.', Comment = 'is-IS=Finndu gilda lykla með Dimensions.Entries.Find og sendu beiðnina aftur. Ekkert var leiðrétt.';
+        NotFinishedLbl: Label 'The key %1 does not exist in %2 with status Finished.', Comment = '%1 = the key, %2 = registry name of the table; is-IS=Lykillinn %1 er ekki til í %2 með stöðuna Lokið.';
+        NotFinishedNextLbl: Label 'Only finished production orders can be corrected. Finish the production order first, or find valid keys with Dimensions.Entries.Find. Nothing was corrected.', Comment = 'is-IS=Aðeins er hægt að leiðrétta framleiðslupantanir sem er lokið. Ljúktu framleiðslupöntuninni fyrst eða finndu gilda lykla með Dimensions.Entries.Find. Ekkert var leiðrétt.';
+
+    /// <summary>Reads a key as a whole number in the Integer range, independent of the session language.</summary>
+    /// <param name="KeyText">The key as text.</param>
+    /// <param name="Number">Receives the number.</param>
+    /// <returns>True when the text is a whole number.</returns>
+    procedure ReadWholeNumber(KeyText: Text; var Number: Integer): Boolean
+    begin
+        KeyText := DelChr(KeyText, '<>', ' ');
+        if (KeyText = '') or (DelChr(KeyText, '=', '-0123456789') <> '') then
+            exit(false);
+        exit(Evaluate(Number, KeyText, 9));
+    end;
+
+    /// <summary>Collects the error of a key that is not a whole number although the table is keyed by entry number.</summary>
+    /// <param name="Argument">Request and response envelope.</param>
+    /// <param name="Parameter">The indexed path of the key.</param>
+    /// <param name="Token">The key as sent.</param>
+    /// <param name="TargetName">The registry name of the table.</param>
+    procedure AddKeyFormat(var Argument: Record "Message Argument ori"; Parameter: Text; Token: JsonToken; TargetName: Text)
+    begin
+        Argument.AddError(Enum::"Bifrost Error Code ori"::InvalidParameterFormat, StrSubstNo(KeyFormatLbl, TargetName), Parameter, Received(Token), KeyFormatExpectedLbl, StrSubstNo(KeyFormatNextLbl, TargetName));
+    end;
+
+    /// <summary>Collects the error of a well-formed key without a row that can be selected.</summary>
+    /// <param name="Argument">Request and response envelope.</param>
+    /// <param name="Parameter">The indexed path of the key.</param>
+    /// <param name="Token">The key as sent.</param>
+    /// <param name="TargetName">The registry name of the table.</param>
+    /// <param name="NotFinished">True when the key is a production order that is not finished.</param>
+    procedure AddUnknownKey(var Argument: Record "Message Argument ori"; Parameter: Text; Token: JsonToken; TargetName: Text; NotFinished: Boolean)
+    begin
+        if NotFinished then
+            Argument.AddError(Enum::"Bifrost Error Code ori"::RecordNotFound, StrSubstNo(NotFinishedLbl, Received(Token), TargetName), Parameter, Received(Token), '', NotFinishedNextLbl)
+        else
+            Argument.AddError(Enum::"Bifrost Error Code ori"::RecordNotFound, StrSubstNo(KeyUnknownLbl, Received(Token), TargetName), Parameter, Received(Token), '', KeyUnknownNextLbl);
+    end;
+
     /// <summary>Returns a JSON value as sent, shortened for the received property of an error.</summary>
     procedure Received(Token: JsonToken): Text
     var

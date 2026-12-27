@@ -320,11 +320,12 @@ codeunit 98302 "Dim Entries Find Tst ori"
         AssertCollectedError(Reply, 0, 'MissingParameter', 'target', '');
         AssertCollectedError(Reply, 1, 'InvalidParameterFormat', 'postingDateFrom', '26.09.2026');
         Reply := Invoke('{"target":"G/L Entry","maxRows":0,"entryNos":[1,null,"x"],"dimensions":[{"code":"NOSUCHDIM","value":"X"},5]}');
-        AssertCollected(Reply, 4);
+        AssertCollected(Reply, 5);
         AssertCollectedError(Reply, 0, 'InvalidParameter', 'maxRows', '0');
         AssertCollectedError(Reply, 1, 'InvalidParameter', 'dimensions[1].code', 'NOSUCHDIM');
         AssertCollectedError(Reply, 2, 'InvalidParameterFormat', 'dimensions[2]', '5');
         AssertCollectedError(Reply, 3, 'InvalidParameter', 'entryNos[2]', 'null');
+        AssertCollectedError(Reply, 4, 'InvalidParameterFormat', 'entryNos[3]', 'x');
     end;
 
     /// <summary>#18: one wrong value keeps its single typed answer; a dd.MM.yyyy date gets the ISO suggestion.</summary>
