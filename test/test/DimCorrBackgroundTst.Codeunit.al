@@ -664,6 +664,211 @@ codeunit 98370 "Dim Corr Background Tst ori"
         Assert.IsTrue(StrPos(Format(Reply), '2026-09-26') > 0, 'ISO suggestion: ' + Format(Reply));
     end;
 
+    /// <summary>#51 AC2: the published Run examples give their documented results with Require Reason on, in both languages.</summary>
+    [Test]
+    procedure Scenario_51_AC02_RunExamplesGiveDocumentedResults()
+    var
+        SavedSetup: JsonObject;
+        SavedLanguage: Integer;
+    begin
+        SavedLanguage := GlobalLanguage();
+        // [GIVEN] The setup as it is before the test
+        SavedSetup := Invoke(Enum::"Message Type ori"::"Dimensions.Setup.Get", '{}');
+        // [WHEN] Running the published examples in English and in Icelandic
+        // [THEN] Each one gives the result its help documents
+        VerifyRunExamples(1033, 'preview again');
+        VerifyRunExamples(1039, 'forskoðaðu aftur');
+        GlobalLanguage(SavedLanguage);
+        RestoreSetup(SavedSetup);
+        Commit();
+    end;
+
+    /// <summary>#51 AC3: every published Preview, Run and Undo example sends a reason, in both languages.</summary>
+    [Test]
+    procedure Scenario_51_AC03_WriteExamplesSendReason()
+    var
+        SavedLanguage: Integer;
+    begin
+        SavedLanguage := GlobalLanguage();
+        VerifyExamplesSendReason(1033);
+        VerifyExamplesSendReason(1039);
+        GlobalLanguage(SavedLanguage);
+    end;
+
+    local procedure VerifyRunExamples(LanguageId: Integer; ExpectedNextStep: Text)
+    var
+        Correction: Record "Dimension Correction ori";
+        RunImpl: Codeunit "Dim Corr Run Impl ori";
+        SkipTask: Codeunit "Dim Corr Skip Task Sub ori";
+        Examples: JsonArray;
+        Documented: JsonObject;
+        Reply: JsonObject;
+    begin
+        Initialize(2);
+        SetRequireReason();
+        GlobalLanguage(LanguageId);
+        RunImpl.GetExamples(Examples);
+        Assert.AreEqual(3, Examples.Count(), 'Run examples');
+        BindSubscription(SkipTask);
+
+        // Example 1: one row is corrected in the request
+        Reply := RunExample(Examples.GetObject(0), true, LanguageId);
+        Documented := Examples.GetObject(0).GetObject('response');
+        Assert.AreEqual('Success', Reply.GetText('status'), Format(Reply));
+        Assert.AreEqual(1, Reply.GetInteger('rowCount'), Format(Reply));
+        AssertDocumentedCounts(Documented, Reply);
+        Correction.Get(Reply.GetInteger('correctionNo'));
+        Assert.AreEqual(PublishedReason(Examples.GetObject(0)), Correction.Reason, 'Logged reason of example 1');
+
+        // Example 2: three rows exceed the threshold of 2 and run in the background
+        Reply := RunExample(Examples.GetObject(1), true, LanguageId);
+        Documented := Examples.GetObject(1).GetObject('response');
+        Assert.AreEqual('Running', Reply.GetText('status'), Format(Reply));
+        Assert.AreEqual(3, Reply.GetInteger('rowCount'), Format(Reply));
+        Assert.IsTrue(Reply.GetBoolean('background'), Format(Reply));
+        AssertDocumentedCounts(Documented, Reply);
+        Assert.AreEqual(Documented.GetBoolean('background'), Reply.GetBoolean('background'), 'Documented background flag');
+        Correction.Get(Reply.GetInteger('correctionNo'));
+        Assert.AreEqual(PublishedReason(Examples.GetObject(1)), Correction.Reason, 'Logged reason of example 2');
+
+        // Example 3: the published old token is refused
+        Reply := RunExample(Examples.GetObject(2), false, LanguageId);
+        Documented := Examples.GetObject(2).GetObject('response');
+        Assert.AreEqual('Error', Reply.GetText('status'), Format(Reply));
+        Assert.AreEqual('PreconditionFailed', Reply.GetText('code'), Format(Reply));
+        Assert.AreEqual(Documented.GetText('status'), Reply.GetText('status'), 'Documented status');
+        Assert.AreEqual(Documented.GetText('code'), Reply.GetText('code'), 'Documented code');
+        Assert.AreEqual('previewToken', Reply.GetText('parameter'), Format(Reply));
+        Assert.AreEqual(ExpectedNextStep, Reply.GetText('nextStep'), Format(Reply));
+
+        UnbindSubscription(SkipTask);
+        Cleanup();
+        AssertLedgerSetupRestored();
+        AssertNoCorrectionLogFromThisRun();
+    end;
+
+    local procedure RunExample(Example: JsonObject; FreshToken: Boolean; LanguageId: Integer): JsonObject
+    var
+        Data: JsonObject;
+        PreviewData: JsonObject;
+        Selection: JsonObject;
+        Change: JsonObject;
+        Preview: JsonObject;
+        EntryNos: JsonArray;
+        Index: Integer;
+    begin
+        Assert.AreEqual('Dimensions.Correction.Run', Example.GetObject('request').GetText('type'), 'Example type');
+        Data := Example.GetObject('request').GetObject('data').Clone().AsObject();
+        // Only record numbers, the dimension code and value, and the token are replaced; everything else is as published
+        Selection := Data.GetArray('selection').GetObject(0);
+        for Index := 1 to Selection.GetArray('entryNos').Count() do
+            EntryNos.Add(SeedGLEntryTwo(DocumentTok, ValueATok, ''));
+        Selection.Replace('entryNos', EntryNos);
+        Change := Data.GetArray('changes').GetObject(0);
+        Change.Replace('code', DimensionTok);
+        Change.Replace('value', ValueBTok);
+        if FreshToken then begin
+            PreviewData := Data.Clone().AsObject();
+            PreviewData.Remove('previewToken');
+            Preview := InvokeInLanguage(Enum::"Message Type ori"::"Dimensions.Correction.Preview", Format(PreviewData), LanguageId);
+            Assert.AreEqual('Success', Preview.GetText('status'), Format(Preview));
+            Data.Replace('previewToken', Preview.GetText('previewToken'));
+        end;
+        exit(InvokeInLanguage(Enum::"Message Type ori"::"Dimensions.Correction.Run", Format(Data), LanguageId));
+    end;
+
+    local procedure InvokeInLanguage(MessageType: Enum "Message Type ori"; Body: Text; LanguageId: Integer) Reply: JsonObject
+    var
+        Dispatcher: Codeunit "Dispatcher ori";
+        Request: BigText;
+        Response: BigText;
+        EmptyTaskId: Guid;
+        MessageId: Guid;
+        ResponseTime: Duration;
+        ResponseType: Text[100];
+        TextResponse: Text;
+    begin
+        Request.AddText(Body);
+        Dispatcher.EnqueueAndProcess(MessageType, Enum::"Message Version ori"::"1.0", '', 'XDIMTST', 'application/json', Request, EmptyTaskId, LanguageId, MessageId, Response, ResponseType, ResponseTime);
+        Response.GetSubText(TextResponse, 1);
+        Assert.IsTrue(Reply.ReadFrom(TextResponse), 'Structured dispatch response');
+    end;
+
+    local procedure AssertDocumentedCounts(Documented: JsonObject; Reply: JsonObject)
+    begin
+        Assert.AreEqual(Documented.GetText('status'), Reply.GetText('status'), 'Documented status');
+        Assert.AreEqual(Documented.GetInteger('rowCount'), Reply.GetInteger('rowCount'), 'Documented rowCount');
+        Assert.AreEqual(Documented.GetInteger('skippedCount'), Reply.GetInteger('skippedCount'), 'Documented skippedCount');
+        Assert.AreEqual(Documented.GetInteger('refusedCount'), Reply.GetInteger('refusedCount'), 'Documented refusedCount');
+    end;
+
+    local procedure PublishedReason(Example: JsonObject): Text
+    begin
+        exit(Example.GetObject('request').GetObject('data').GetText('reason'));
+    end;
+
+    local procedure VerifyExamplesSendReason(LanguageId: Integer)
+    var
+        PreviewImpl: Codeunit "Dim Corr Preview Impl ori";
+        RunImpl: Codeunit "Dim Corr Run Impl ori";
+        UndoImpl: Codeunit "Dim Corr Undo Impl ori";
+        PreviewExamples: JsonArray;
+        RunExamples: JsonArray;
+        UndoExamples: JsonArray;
+    begin
+        GlobalLanguage(LanguageId);
+        PreviewImpl.GetExamples(PreviewExamples);
+        RunImpl.GetExamples(RunExamples);
+        UndoImpl.GetExamples(UndoExamples);
+        AssertExamplesSendReason(PreviewExamples, 'Dimensions.Correction.Preview');
+        AssertExamplesSendReason(RunExamples, 'Dimensions.Correction.Run');
+        AssertExamplesSendReason(UndoExamples, 'Dimensions.Correction.Undo');
+    end;
+
+    local procedure AssertExamplesSendReason(Examples: JsonArray; ExpectedType: Text)
+    var
+        Request: JsonObject;
+        ExampleToken: JsonToken;
+        ReasonToken: JsonToken;
+    begin
+        Assert.IsTrue(Examples.Count() > 0, 'Examples of ' + ExpectedType);
+        foreach ExampleToken in Examples do begin
+            Request := ExampleToken.AsObject().GetObject('request');
+            Assert.AreEqual(ExpectedType, Request.GetText('type'), Format(Request));
+            Assert.IsTrue(Request.GetObject('data').Get('reason', ReasonToken), 'Reason is missing: ' + Format(Request));
+            Assert.AreNotEqual('', DelChr(ReasonToken.AsValue().AsText(), '<>'), 'Reason is empty: ' + Format(Request));
+        end;
+    end;
+
+    local procedure SetRequireReason()
+    var
+        Reply: JsonObject;
+    begin
+        Reply := Invoke(Enum::"Message Type ori"::"Dimensions.Setup.Set", '{"requireReason":true}');
+        Assert.AreEqual('Success', Reply.GetText('status'), Format(Reply));
+        Assert.IsTrue(Reply.GetBoolean('requireReason'), Format(Reply));
+        Assert.AreEqual(2, Reply.GetInteger('backgroundThreshold'), Format(Reply));
+    end;
+
+    local procedure RestoreSetup(SavedSetup: JsonObject)
+    var
+        Request: JsonObject;
+        Reply: JsonObject;
+        BlockedCodes: JsonArray;
+        BlockedToken: JsonToken;
+    begin
+        foreach BlockedToken in SavedSetup.GetArray('blockedDimensions') do
+            if BlockedToken.AsObject().GetText('source') = 'bifrost' then
+                BlockedCodes.Add(BlockedToken.AsObject().GetText('code'));
+        Request.Add('backgroundThreshold', SavedSetup.GetInteger('backgroundThreshold'));
+        Request.Add('requireReason', SavedSetup.GetBoolean('requireReason'));
+        Request.Add('blockedDimensions', BlockedCodes);
+        Reply := Invoke(Enum::"Message Type ori"::"Dimensions.Setup.Set", Format(Request));
+        Assert.AreEqual('Success', Reply.GetText('status'), 'Setup restored: ' + Format(Reply));
+        Assert.AreEqual(SavedSetup.GetInteger('backgroundThreshold'), Reply.GetInteger('backgroundThreshold'), 'Threshold restored');
+        Assert.AreEqual(SavedSetup.GetBoolean('requireReason'), Reply.GetBoolean('requireReason'), 'Require Reason restored');
+    end;
+
     local procedure Initialize(Threshold: Integer)
     var
         Dimension: Record Dimension;
