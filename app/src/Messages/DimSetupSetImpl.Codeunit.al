@@ -10,13 +10,14 @@ codeunit 10076498 "Dim Setup Set Impl ori" implements "Msg Interface ori", "Msg 
     var
         SetupMsgMgt: Codeunit "Dim Setup Msg Mgt ori";
 
-    /// <summary>Reports availability for users who may write the setup.</summary>
-    /// <returns>True when the user has the required permission.</returns>
+    /// <summary>Reports availability for users who may read and write both the setup and the Bifrost blocked-dimension list.</summary>
+    /// <returns>True when the user has the required permission on both tables.</returns>
     procedure IsEnabled(): Boolean
     var
+        BlockedDim: Record "Dim. Corr. Blocked Dim. ori";
         Setup: Record "Dimension Corr. Setup ori";
     begin
-        exit(Setup.WritePermission());
+        exit(Setup.ReadPermission() and Setup.WritePermission() and BlockedDim.ReadPermission() and BlockedDim.WritePermission());
     end;
 
     /// <summary>No Foundation record filter is used.</summary>
@@ -56,10 +57,14 @@ codeunit 10076498 "Dim Setup Set Impl ori" implements "Msg Interface ori", "Msg 
         exit(SetupMsgMgt.Description(Enum::"Message Type ori"::"Dimensions.Setup.Set"));
     end;
 
-    /// <summary>Runs the licensed request through the shared setup handler.</summary>
+    /// <summary>Refuses a caller without the right to the setup, then runs the licensed request through the shared setup handler.</summary>
     /// <param name="Argument">Request and response envelope.</param>
     procedure ExecuteBifrostTask(var Argument: Record "Message Argument ori")
     begin
+        if not IsEnabled() then begin
+            SetupMsgMgt.RespondPermissionDenied(Enum::"Message Type ori"::"Dimensions.Setup.Set", Argument);
+            exit;
+        end;
         Argument.AssertIsLicensed();
         Argument.AssertVersion1();
         SetupMsgMgt.Execute(Enum::"Message Type ori"::"Dimensions.Setup.Set", Argument);

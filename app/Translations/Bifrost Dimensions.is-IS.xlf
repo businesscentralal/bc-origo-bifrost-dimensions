@@ -1047,6 +1047,18 @@
           <note from="Developer" annotates="general" priority="2">is-IS=true eða false</note>
           <note from="Xliff Generator" annotates="general" priority="3">Codeunit Dim Setup Msg Mgt ori - NamedType BooleanExpectedLbl</note>
         </trans-unit>
+        <trans-unit id="Codeunit 1609844848 - NamedType 2133266608" size-unit="char" translate="yes" xml:space="preserve">
+          <source>You do not have permission to change the dimension correction setup. Nothing was changed.</source>
+          <target>Þú hefur ekki heimild til að breyta uppsetningu víddaleiðréttinga. Engu var breytt.</target>
+          <note from="Developer" annotates="general" priority="2">is-IS=Þú hefur ekki heimild til að breyta uppsetningu víddaleiðréttinga. Engu var breytt.</note>
+          <note from="Xliff Generator" annotates="general" priority="3">Codeunit Dim Setup Msg Mgt ori - NamedType ChangeDeniedErr</note>
+        </trans-unit>
+        <trans-unit id="Codeunit 1609844848 - NamedType 3509223032" size-unit="char" translate="yes" xml:space="preserve">
+          <source>Ask an administrator to assign the BIFROST DIMFull ori permission set.</source>
+          <target>Biddu kerfisstjóra um að úthluta heimildasamstæðunni BIFROST DIMFull ori.</target>
+          <note from="Developer" annotates="general" priority="2">is-IS=Biddu kerfisstjóra um að úthluta heimildasamstæðunni BIFROST DIMFull ori.</note>
+          <note from="Xliff Generator" annotates="general" priority="3">Codeunit Dim Setup Msg Mgt ori - NamedType ChangeDeniedNextLbl</note>
+        </trans-unit>
         <trans-unit id="Codeunit 1609844848 - NamedType 191619206" maxwidth="250" size-unit="char" translate="yes" xml:space="preserve">
           <source>Reads the dimension correction setup: background threshold, reason requirement and blocked dimensions.</source>
           <target>Les uppsetningu víddaleiðréttinga: mörk bakgrunnsvinnslu, kröfu um ástæðu og læstar víddir.</target>
@@ -1094,6 +1106,18 @@
           <target>heiltala frá %1 til %2</target>
           <note from="Developer" annotates="general" priority="2">%1 = minimum, %2 = maximum; is-IS=heiltala frá %1 til %2</note>
           <note from="Xliff Generator" annotates="general" priority="3">Codeunit Dim Setup Msg Mgt ori - NamedType RangeExpectedLbl</note>
+        </trans-unit>
+        <trans-unit id="Codeunit 1609844848 - NamedType 2685541316" size-unit="char" translate="yes" xml:space="preserve">
+          <source>You do not have permission to read the dimension correction setup.</source>
+          <target>Þú hefur ekki heimild til að lesa uppsetningu víddaleiðréttinga.</target>
+          <note from="Developer" annotates="general" priority="2">is-IS=Þú hefur ekki heimild til að lesa uppsetningu víddaleiðréttinga.</note>
+          <note from="Xliff Generator" annotates="general" priority="3">Codeunit Dim Setup Msg Mgt ori - NamedType ReadDeniedErr</note>
+        </trans-unit>
+        <trans-unit id="Codeunit 1609844848 - NamedType 440645772" size-unit="char" translate="yes" xml:space="preserve">
+          <source>Ask an administrator to assign the BIFROST DIMRead ori permission set.</source>
+          <target>Biddu kerfisstjóra um að úthluta heimildasamstæðunni BIFROST DIMRead ori.</target>
+          <note from="Developer" annotates="general" priority="2">is-IS=Biddu kerfisstjóra um að úthluta heimildasamstæðunni BIFROST DIMRead ori.</note>
+          <note from="Xliff Generator" annotates="general" priority="3">Codeunit Dim Setup Msg Mgt ori - NamedType ReadDeniedNextLbl</note>
         </trans-unit>
         <trans-unit id="Codeunit 1609844848 - NamedType 723826809" size-unit="char" translate="yes" xml:space="preserve">
           <source>requireReason must be true or false.</source>

@@ -11,8 +11,9 @@ using System.TestLibraries.Utilities;
 using System.Utilities;
 
 /// <summary>
-/// Issue #53: each of the seven Dimensions types refuses a caller without the right it needs. The refusal names the missing
-/// right and holds no record data, and nothing is written. Every test sends the same valid request again with the missing
+/// Issue #53: each of the seven Dimensions types refuses a caller without the right it needs. The refusal holds no record data,
+/// and nothing is written. It names the missing right; the two Setup types answer PermissionDenied and name the permission set
+/// to ask for instead (#56). Every test sends the same valid request again with the missing
 /// right added and gets Success, so the refusal can only come from that right. All calls go through the public dispatcher.
 /// Business Central checks execute on a codeunit only at its first use in a session. The handler test of
 /// Dimensions.Entries.Find is therefore the first test here, and this codeunit has a lower number than the other tests that
@@ -50,17 +51,26 @@ codeunit 98301 "Dim Refusal Tst ori"
         BifrostApiTok: Label 'BIFROST API ori', Locked = true;
         BlockedDimensionTok: Label 'XDIMTB', Locked = true;
         BusinessFullTok: Label 'D365 BUS FULL ACCESS', Locked = true;
+        ChangeDeniedEnTok: Label 'You do not have permission to change the dimension correction setup. Nothing was changed.', Locked = true;
+        ChangeDeniedIsTok: Label 'Þú hefur ekki heimild til að breyta uppsetningu víddaleiðréttinga. Engu var breytt.', Locked = true;
         DescriptionTok: Label 'XDIMT53 description', Locked = true;
         DimBaseTok: Label 'BIFROST DIM ori', Locked = true;
         DimensionTok: Label 'XDIMT', Locked = true;
         DimFullTok: Label 'BIFROST DIMFull ori', Locked = true;
         DimReadTok: Label 'BIFROST DIMRead ori', Locked = true;
         DocumentTok: Label 'XDIMT-P53', Locked = true;
+        FullNextEnTok: Label 'Ask an administrator to assign the BIFROST DIMFull ori permission set.', Locked = true;
+        FullNextIsTok: Label 'Biddu kerfisstjóra um að úthluta heimildasamstæðunni BIFROST DIMFull ori.', Locked = true;
         LedgerOnlyTok: Label 'Dim Refusal Test ori', Locked = true;
         LogReasonTok: Label 'XDIMT53 logged reason', Locked = true;
         LogSourceTok: Label 'XDIMT53 logged source', Locked = true;
         LogUserTok: Label 'XDIMT53USER', Locked = true;
         OldValueTok: Label 'XVA53', Locked = true;
+        ReadDeniedEnTok: Label 'You do not have permission to read the dimension correction setup.', Locked = true;
+        ReadDeniedIsTok: Label 'Þú hefur ekki heimild til að lesa uppsetningu víddaleiðréttinga.', Locked = true;
+        ReadNextEnTok: Label 'Ask an administrator to assign the BIFROST DIMRead ori permission set.', Locked = true;
+        ReadNextIsTok: Label 'Biddu kerfisstjóra um að úthluta heimildasamstæðunni BIFROST DIMRead ori.', Locked = true;
+        UnknownDimensionTok: Label 'XDIMT56NONE', Locked = true;
 
     // Missing execute right. This test must stay first, see the summary of the codeunit.
 
@@ -93,7 +103,7 @@ codeunit 98301 "Dim Refusal Tst ori"
 
         // [THEN] It is refused, as an Error answer or as a raised error, and the refusal names the handler
         if Shown = AnsweredTok then
-            Shown := CheckAnswer(Request);
+            Shown := CheckAnswer(Request, 'BusinessCentralError');
         Assert.IsTrue(Shown.Contains('Dimensions Find Impl ori'), 'The refusal must name the handler: ' + Shown);
         AssertNoRecordData(Request, Shown);
         AssertNothingWritten(Before);
@@ -181,21 +191,7 @@ codeunit 98301 "Dim Refusal Tst ori"
         VerifyWithoutDimensionsSet(Enum::"Message Type ori"::"Dimensions.Correction.Undo", DimFullTok, 1033);
     end;
 
-    /// <summary>Dimensions.Setup.Get is refused without a Dimensions set.</summary>
-    [Test]
-    procedure Scenario_53AC01_SetupGet_WithoutDimSet_IsRefused()
-    begin
-        VerifyWithoutDimensionsSet(Enum::"Message Type ori"::"Dimensions.Setup.Get", DimReadTok, 1033);
-    end;
-
-    /// <summary>Dimensions.Setup.Set is refused without a Dimensions set.</summary>
-    [Test]
-    procedure Scenario_53AC01_SetupSet_WithoutDimSet_IsRefused()
-    begin
-        VerifyWithoutDimensionsSet(Enum::"Message Type ori"::"Dimensions.Setup.Set", DimFullTok, 1033);
-    end;
-
-    // The three write types refuse a caller who holds only the Read set.
+    // The two write types that change entries refuse a caller who holds only the Read set.
 
     /// <summary>Dimensions.Correction.Run is refused for the Read set, and the dimension set its preview step creates is rolled back.</summary>
     [Test]
@@ -211,14 +207,7 @@ codeunit 98301 "Dim Refusal Tst ori"
         VerifyReadSet(Enum::"Message Type ori"::"Dimensions.Correction.Undo");
     end;
 
-    /// <summary>Dimensions.Setup.Set is refused for the Read set.</summary>
-    [Test]
-    procedure Scenario_53AC02_SetupSet_ReadSet_IsRefused()
-    begin
-        VerifyReadSet(Enum::"Message Type ori"::"Dimensions.Setup.Set");
-    end;
-
-    // One read type and one write type in Icelandic.
+    // One type in Icelandic.
 
     /// <summary>Dimensions.Correction.Get is refused in Icelandic as in English.</summary>
     [Test]
@@ -227,11 +216,111 @@ codeunit 98301 "Dim Refusal Tst ori"
         VerifyWithoutDimensionsSet(Enum::"Message Type ori"::"Dimensions.Correction.Get", DimReadTok, 1039);
     end;
 
-    /// <summary>Dimensions.Setup.Set is refused in Icelandic as in English.</summary>
+    // The two Setup types answer PermissionDenied themselves (#56).
+
+    /// <summary>Dimensions.Setup.Get without a Dimensions set is denied and names the Read set; with the Read set it succeeds.</summary>
     [Test]
-    procedure Scenario_53AC05_SetupSet_Icelandic_IsRefused()
+    procedure Scenario_AC01_AC02_AC08_Issue56_GetNoSetIsDenied()
     begin
-        VerifyWithoutDimensionsSet(Enum::"Message Type ori"::"Dimensions.Setup.Set", DimFullTok, 1039);
+        VerifySetupDenied(Enum::"Message Type ori"::"Dimensions.Setup.Get", '', DimReadTok, 1033, ReadDeniedEnTok, ReadNextEnTok);
+    end;
+
+    /// <summary>Dimensions.Setup.Set without a Dimensions set is denied and names the Full set.</summary>
+    [Test]
+    procedure Scenario_AC03_AC05_Issue56_SetNoSetIsDenied()
+    begin
+        VerifySetupDenied(Enum::"Message Type ori"::"Dimensions.Setup.Set", '', DimFullTok, 1033, ChangeDeniedEnTok, FullNextEnTok);
+    end;
+
+    /// <summary>Dimensions.Setup.Set with the Read set is denied, names the Full set and writes nothing; with the Full set it succeeds.</summary>
+    [Test]
+    procedure Scenario_AC04_AC05_AC07_AC09_Issue56_SetReadSetIsDenied()
+    begin
+        VerifySetupDenied(Enum::"Message Type ori"::"Dimensions.Setup.Set", DimReadTok, DimFullTok, 1033, ChangeDeniedEnTok, FullNextEnTok);
+    end;
+
+    /// <summary>The right is checked before the request: an unknown dimension code is reported only to a caller who may change the setup.</summary>
+    [Test]
+    procedure Scenario_AC06_Issue56_DeniedBeforeValidation()
+    var
+        Request: JsonObject;
+    begin
+        // [GIVEN] A request with a dimension code that does not exist, and a caller with the Read set
+        Initialize();
+        Request.ReadFrom(StrSubstNo('{"blockedDimensions":["%1"]}', UnknownDimensionTok));
+        AssertSetupRights(Enum::"Message Type ori"::"Dimensions.Setup.Set", DimReadTok);
+        // [WHEN/THEN] The caller is denied
+        AssertDenied(Enum::"Message Type ori"::"Dimensions.Setup.Set", Request, DimReadTok, 1033, ChangeDeniedEnTok, FullNextEnTok);
+        // [THEN] The Full set gets the validation error, so the request is wrong
+        Assert.AreEqual(AnsweredTok, Call(Enum::"Message Type ori"::"Dimensions.Setup.Set", Request, BusinessFullTok, BifrostApiTok, DimFullTok, 1033), 'The dispatcher must answer the permitted caller.');
+        Assert.AreEqual('RecordNotFound', Answer.GetText('code'), 'The unknown code must be refused for the Full set: ' + Format(Answer));
+        Cleanup();
+    end;
+
+    /// <summary>The denial of Dimensions.Setup.Get is Icelandic in 1039.</summary>
+    [Test]
+    procedure Scenario_AC10_AC11_Issue56_GetDenialIcelandic()
+    begin
+        VerifySetupDenied(Enum::"Message Type ori"::"Dimensions.Setup.Get", '', DimReadTok, 1039, ReadDeniedIsTok, ReadNextIsTok);
+    end;
+
+    /// <summary>The denial of Dimensions.Setup.Set is Icelandic in 1039.</summary>
+    [Test]
+    procedure Scenario_AC12_AC13_Issue56_SetDenialIcelandic()
+    begin
+        VerifySetupDenied(Enum::"Message Type ori"::"Dimensions.Setup.Set", '', DimFullTok, 1039, ChangeDeniedIsTok, FullNextIsTok);
+    end;
+
+    /// <summary>A valid Setup request is denied for the held set and succeeds when the missing set is added.</summary>
+    local procedure VerifySetupDenied(MessageType: Enum "Message Type ori"; HeldSet: Code[20]; MissingSet: Code[20]; LanguageId: Integer; ExpectedError: Text; ExpectedNextStep: Text)
+    var
+        Request: JsonObject;
+    begin
+        // [GIVEN] Seeded records, a valid request, and a caller without the needed Dimensions set
+        Initialize();
+        Request := RequestFor(MessageType);
+        AssertSetupRights(MessageType, HeldSet);
+        // [WHEN/THEN] The request is denied
+        AssertDenied(MessageType, Request, HeldSet, LanguageId, ExpectedError, ExpectedNextStep);
+        // [THEN] It succeeds when the missing set is added
+        AssertPermitted(MessageType, Request, BusinessFullTok, BifrostApiTok, MissingSet);
+        Cleanup();
+    end;
+
+    /// <summary>The caller reads both setup tables only with a Dimensions set, and never writes them.</summary>
+    local procedure AssertSetupRights(MessageType: Enum "Message Type ori"; HeldSet: Code[20])
+    var
+        BlockedDim: Record "Dim. Corr. Blocked Dim. ori";
+        Setup: Record "Dimension Corr. Setup ori";
+        CanReadBlocked: Boolean;
+        CanReadSetup: Boolean;
+        CanWrite: Boolean;
+    begin
+        LowerTo(BusinessFullTok, BifrostApiTok, HeldSet);
+        CanReadSetup := Setup.ReadPermission();
+        CanReadBlocked := BlockedDim.ReadPermission();
+        CanWrite := Setup.WritePermission() or BlockedDim.WritePermission();
+        LowerPermissions.SetOutsideO365Scope();
+        Assert.AreEqual(HeldSet <> '', CanReadSetup, 'Read right to the setup before ' + Format(MessageType));
+        Assert.AreEqual(HeldSet <> '', CanReadBlocked, 'Read right to the blocked list before ' + Format(MessageType));
+        Assert.IsFalse(CanWrite, 'The caller must not write the setup tables.');
+    end;
+
+    /// <summary>The answer is PermissionDenied with the two given texts, holds no record data and names no parameter, and nothing is written.</summary>
+    local procedure AssertDenied(MessageType: Enum "Message Type ori"; Request: JsonObject; HeldSet: Code[20]; LanguageId: Integer; ExpectedError: Text; ExpectedNextStep: Text)
+    var
+        Before: Dictionary of [Integer, Text];
+        Shown: Text;
+    begin
+        TakeSnapshot(Before);
+        Assert.AreEqual(AnsweredTok, Call(MessageType, Request, BusinessFullTok, BifrostApiTok, HeldSet, LanguageId), 'The dispatcher must answer the refused caller.');
+        Shown := CheckAnswer(Request, 'PermissionDenied');
+        Assert.AreEqual(ExpectedError, Answer.GetText('error'), 'Error text of the denial');
+        Assert.AreEqual(ExpectedNextStep, Answer.GetText('nextStep'), 'Next step of the denial');
+        Assert.IsFalse(Answer.Contains('parameter') or Answer.Contains('received') or Answer.Contains('expected'), 'A denial is not about a parameter: ' + Shown);
+        AssertNoRecordData(Request, Shown);
+        AssertNothingWritten(Before);
+        AssertMessageLanguage(LanguageId);
     end;
 
     /// <summary>The caller has every Business Central right and may run every codeunit; only the Dimensions table right is missing.</summary>
@@ -291,7 +380,7 @@ codeunit 98301 "Dim Refusal Tst ori"
         TakeSnapshot(Before);
         Shown := Call(MessageType, Request, FirstSet, SecondSet, ThirdSet, LanguageId);
         if Shown = AnsweredTok then
-            Shown := CheckAnswer(Request);
+            Shown := CheckAnswer(Request, 'BusinessCentralError');
         // The platform names the right as "TableData <number> <name>" in every language.
         foreach TableNo in ExpectedTables do
             TableIsNamed := TableIsNamed or Shown.Contains('TableData ' + Format(TableNo, 0, 9) + ' ');
@@ -308,10 +397,10 @@ codeunit 98301 "Dim Refusal Tst ori"
     end;
 
     /// <summary>Checks status, code and keys of the answer and returns it as text.</summary>
-    local procedure CheckAnswer(Request: JsonObject): Text
+    local procedure CheckAnswer(Request: JsonObject; ExpectedCode: Text): Text
     begin
         Assert.AreEqual('Error', Answer.GetText('status'), 'The request must be refused: ' + Format(Answer));
-        Assert.AreEqual('BusinessCentralError', Answer.GetText('code'), 'The refusal must be the missing right: ' + Format(Answer));
+        Assert.AreEqual(ExpectedCode, Answer.GetText('code'), 'The refusal must be the missing right: ' + Format(Answer));
         AssertRefusalKeys(Answer, Format(Request));
         exit(Format(Answer));
     end;
