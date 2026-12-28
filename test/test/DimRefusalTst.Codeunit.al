@@ -103,6 +103,36 @@ codeunit 98301 "Dim Refusal Tst ori"
         Cleanup();
     end;
 
+    // The request check of the Dimensions types (#55). These read the expanded sets, so they do not depend on test order.
+
+    /// <summary>BIFROST DIM ori grants execute on the request check.</summary>
+    [Test]
+    procedure Scenario_AC01_Issue55_DimSetGrantsRequestCheck()
+    begin
+        Assert.IsTrue(GrantsExecute(DimBaseTok, Codeunit::"Dim Request Check ori"), 'The set must grant the request check.');
+    end;
+
+    /// <summary>BIFROST DIMRead ori grants execute on the request check.</summary>
+    [Test]
+    procedure Scenario_AC02_Issue55_ReadSetGrantsRequestCheck()
+    begin
+        Assert.IsTrue(GrantsExecute(DimReadTok, Codeunit::"Dim Request Check ori"), 'The set must grant the request check.');
+    end;
+
+    /// <summary>BIFROST DIMFull ori grants execute on the request check.</summary>
+    [Test]
+    procedure Scenario_AC03_Issue55_FullSetGrantsRequestCheck()
+    begin
+        Assert.IsTrue(GrantsExecute(DimFullTok, Codeunit::"Dim Request Check ori"), 'The set must grant the request check.');
+    end;
+
+    /// <summary>The test set grants no request check, so the first test proves the product grant.</summary>
+    [Test]
+    procedure Scenario_AC04_Issue55_TestSetHasNoWorkaround()
+    begin
+        Assert.IsFalse(GrantsExecute(LedgerOnlyTok, Codeunit::"Dim Request Check ori"), 'The test set must not grant the request check.');
+    end;
+
     // Missing table right: the caller has no Dimensions set, or for Dimensions.Entries.Find no ledger right.
 
     /// <summary>Dimensions.Entries.Find reads only Business Central tables; a caller without them is refused on the ledger table.</summary>

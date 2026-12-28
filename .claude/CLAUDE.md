@@ -58,6 +58,7 @@ Tests: 98300-98399
 | Enum value | 10076502 | Dimensions.Correction.Get |
 | Test codeunit | 98370 | Dim Corr Background Tst ori |
 | Test codeunit | 98371 | Dim Corr Skip Task Sub ori |
+| Codeunit | 10076526 | Dim Request Check ori |
 | Codeunit | 10076527 | Dimensions App Status ori (answers Help.Apps.Get OnGetAppStatus, #30) |
 | Test codeunit | 98303 | Dim App Status Tst ori |
 | Test codeunit | 98304 | Dim Unknown Key Tst ori (#52) |
