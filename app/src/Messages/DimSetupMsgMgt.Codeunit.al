@@ -39,6 +39,10 @@ codeunit 10076499 "Dim Setup Msg Mgt ori"
         BlockedFormatNextLbl: Label 'Send blockedDimensions as an array of strings, for example ["AREA"], or [] to clear the Bifrost list.', Comment = 'is-IS=Sendu blockedDimensions sem fylki af strengjum, til dæmis ["AREA"], eða [] til að hreinsa Bifröst-listann.';
         UnknownDimensionErr: Label 'The dimension %1 does not exist.', Comment = '%1 = the dimension code that was sent; is-IS=Víddin %1 er ekki til.';
         UnknownDimensionNextLbl: Label 'Use an existing dimension code from the Dimensions list (table Dimension), then send the whole list again. Nothing was changed.', Comment = 'is-IS=Notaðu fyrirliggjandi víddarkóða úr víddalistanum (tafla Dimension) og sendu síðan allan listann aftur. Engu var breytt.';
+        ReadDeniedErr: Label 'You do not have permission to read the dimension correction setup.', Comment = 'is-IS=Þú hefur ekki heimild til að lesa uppsetningu víddaleiðréttinga.';
+        ReadDeniedNextLbl: Label 'Ask an administrator to assign the BIFROST DIMRead ori permission set.', Comment = 'is-IS=Biddu kerfisstjóra um að úthluta heimildasamstæðunni BIFROST DIMRead ori.';
+        ChangeDeniedErr: Label 'You do not have permission to change the dimension correction setup. Nothing was changed.', Comment = 'is-IS=Þú hefur ekki heimild til að breyta uppsetningu víddaleiðréttinga. Engu var breytt.';
+        ChangeDeniedNextLbl: Label 'Ask an administrator to assign the BIFROST DIMFull ori permission set.', Comment = 'is-IS=Biddu kerfisstjóra um að úthluta heimildasamstæðunni BIFROST DIMFull ori.';
         DescriptionGetLbl: Label 'Reads the dimension correction setup: background threshold, reason requirement and blocked dimensions.', MaxLength = 250, Comment = 'is-IS=Les uppsetningu víddaleiðréttinga: mörk bakgrunnsvinnslu, kröfu um ástæðu og læstar víddir.';
         DescriptionSetLbl: Label 'Changes the dimension correction setup: background threshold, reason requirement and the Bifrost blocked dimensions.', MaxLength = 250, Comment = 'is-IS=Breytir uppsetningu víddaleiðréttinga: mörkum bakgrunnsvinnslu, kröfu um ástæðu og læstum víddum Bifröst.';
         NotesGetLbl: Label 'Without a saved setup the defaults are returned: backgroundThreshold 500 and requireReason true. blockedDimensions lists this app''s list with source "bifrost" and Microsoft''s Dimension Correction blocked setup with source "microsoft"; a code blocked in both lists appears once for each source. Nothing is written.', Comment = 'is-IS=Án vistaðrar uppsetningar eru sjálfgefin gildi skiluð: backgroundThreshold 500 og requireReason true. blockedDimensions sýnir lista þessa forrits með source "bifrost" og læstar víddir í víddaleiðréttingu Microsoft með source "microsoft"; kóði sem er læstur í báðum listum birtist einu sinni fyrir hvora uppsprettu. Engu er skrifað.';
@@ -58,6 +62,17 @@ codeunit 10076499 "Dim Setup Msg Mgt ori"
         end;
         Argument.SetResponseJson(BuildSetupResponse());
         Argument."Content Type" := Argument.GetContentTypeJson();
+    end;
+
+    /// <summary>Answers PermissionDenied and names the permission set to ask for. The handlers call it before the licence check and before validation.</summary>
+    /// <param name="MessageType">Dimensions.Setup.Get or Dimensions.Setup.Set.</param>
+    /// <param name="Argument">Request and response envelope.</param>
+    procedure RespondPermissionDenied(MessageType: Enum "Message Type ori"; var Argument: Record "Message Argument ori")
+    begin
+        if MessageType = MessageType::"Dimensions.Setup.Set" then
+            Argument.RespondWithError(Enum::"Bifrost Error Code ori"::PermissionDenied, ChangeDeniedErr, '', '', '', ChangeDeniedNextLbl)
+        else
+            Argument.RespondWithError(Enum::"Bifrost Error Code ori"::PermissionDenied, ReadDeniedErr, '', '', '', ReadDeniedNextLbl);
     end;
 
     /// <summary>Builds the response shared by Get and Set: the current values and the union of blocked dimensions.</summary>
@@ -342,14 +357,14 @@ codeunit 10076499 "Dim Setup Msg Mgt ori"
         Contracts: Codeunit "Msg Contract Mgt ori";
     begin
         if MessageType <> MessageType::"Dimensions.Setup.Set" then begin
-            Result.Add(Contracts.ErrorEntry(Enum::"Bifrost Error Code ori"::PermissionDenied, 'The user cannot read the setup.', 'Assign the BIFROST DIMRead ori permission set.'));
+            Result.Add(Contracts.ErrorEntry(Enum::"Bifrost Error Code ori"::PermissionDenied, 'The user cannot read the setup.', 'Ask an administrator to assign the BIFROST DIMRead ori permission set.'));
             exit;
         end;
         Result.Add(Contracts.ErrorEntry(Enum::"Bifrost Error Code ori"::MissingParameter, 'No setup value was sent.', 'Send at least one of backgroundThreshold, requireReason or blockedDimensions.'));
         Result.Add(Contracts.ErrorEntry(Enum::"Bifrost Error Code ori"::InvalidParameterFormat, 'backgroundThreshold is not a whole number, requireReason is not a boolean, or blockedDimensions is not an array of strings.', 'Follow the parameters chapter for the JSON type of each value.'));
         Result.Add(Contracts.ErrorEntry(Enum::"Bifrost Error Code ori"::InvalidParameter, 'backgroundThreshold is below 1 or above 100000.', 'Send a whole number from 1 to 100000.'));
         Result.Add(Contracts.ErrorEntry(Enum::"Bifrost Error Code ori"::RecordNotFound, 'A code in blockedDimensions is not an existing dimension. Nothing is changed.', 'Use an existing dimension code and send the whole list again.'));
-        Result.Add(Contracts.ErrorEntry(Enum::"Bifrost Error Code ori"::PermissionDenied, 'The user cannot change the setup.', 'Assign the BIFROST DIMFull ori permission set.'));
+        Result.Add(Contracts.ErrorEntry(Enum::"Bifrost Error Code ori"::PermissionDenied, 'The user cannot change the setup.', 'Ask an administrator to assign the BIFROST DIMFull ori permission set.'));
         Result.Add(Contracts.ErrorEntry(Enum::"Bifrost Error Code ori"::MultipleErrors, 'Two or more request values are wrong. Every problem is listed in errors[] with its parameter path (for example changes[1].action), the value received and what was expected.', 'Fix every listed parameter and send the request again.'));
     end;
 
