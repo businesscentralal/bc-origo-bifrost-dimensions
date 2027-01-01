@@ -1191,6 +1191,12 @@
           <note from="Developer" annotates="general" priority="2">is-IS=fylki</note>
           <note from="Xliff Generator" annotates="general" priority="3">Codeunit Dimensions Find Impl ori - NamedType ArrayExpectedLbl</note>
         </trans-unit>
+        <trans-unit id="Codeunit 1706741566 - NamedType 3030677188" size-unit="char" translate="yes" xml:space="preserve">
+          <source>true or false</source>
+          <target>true eða false</target>
+          <note from="Developer" annotates="general" priority="2">is-IS=true eða false</note>
+          <note from="Xliff Generator" annotates="general" priority="3">Codeunit Dimensions Find Impl ori - NamedType BooleanExpectedLbl</note>
+        </trans-unit>
         <trans-unit id="Codeunit 1706741566 - NamedType 2751956267" size-unit="char" translate="yes" xml:space="preserve">
           <source>postingDateFrom is after postingDateTo.</source>
           <target>postingDateFrom er á eftir postingDateTo.</target>
@@ -1250,6 +1256,12 @@
           <target>Sendu texta fyrir textabreytur, ÁÁÁÁ-MM-DD fyrir dagsetningar, heiltölu fyrir maxRows og fylki fyrir dimensions og entryNos.</target>
           <note from="Developer" annotates="general" priority="2">is-IS=Sendu texta fyrir textabreytur, ÁÁÁÁ-MM-DD fyrir dagsetningar, heiltölu fyrir maxRows og fylki fyrir dimensions og entryNos.</note>
           <note from="Xliff Generator" annotates="general" priority="3">Codeunit Dimensions Find Impl ori - NamedType FormatNextStepLbl</note>
+        </trans-unit>
+        <trans-unit id="Codeunit 1706741566 - NamedType 3602262586" size-unit="char" translate="yes" xml:space="preserve">
+          <source>Send includeLines as true or false, or omit it.</source>
+          <target>Sendu includeLines sem true eða false, eða slepptu því.</target>
+          <note from="Developer" annotates="general" priority="2">is-IS=Sendu includeLines sem true eða false, eða slepptu því.</note>
+          <note from="Xliff Generator" annotates="general" priority="3">Codeunit Dimensions Find Impl ori - NamedType IncludeLinesNextStepLbl</note>
         </trans-unit>
         <trans-unit id="Codeunit 1706741566 - NamedType 1290244428" size-unit="char" translate="yes" xml:space="preserve">
           <source>dimensions, correct dimensions, dimension correction, posted entries, posted documents, find entries by dimension, dimension set</source>
