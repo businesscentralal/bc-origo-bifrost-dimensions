@@ -425,10 +425,10 @@ codeunit 98304 "Dim Unknown Key Tst ori"
         Reply: JsonObject;
     begin
         Initialize();
-        Reply := InvokePreview(StrSubstNo(BodyTok, StrSubstNo(NotAListTok, 'G/L Entry', '""'), ',"maxRows":0'));
+        Reply := InvokePreview(StrSubstNo(BodyTok, StrSubstNo(NotAListTok, 'G/L Entry', '5'), ',"maxRows":0'));
         Assert.AreEqual('MultipleErrors', Reply.GetText('code'), 'Collected: ' + Format(Reply));
         Assert.AreEqual(2, Reply.GetArray('errors').Count(), 'Every problem: ' + Format(Reply));
-        AssertCollected(Reply, 0, 'InvalidParameterFormat', 'selection[1].entryNos', '');
+        AssertCollected(Reply, 0, 'InvalidParameterFormat', 'selection[1].entryNos', '5');
         AssertCollected(Reply, 1, 'InvalidParameter', 'maxRows', '0');
         AssertNoPreview(Reply);
         Cleanup();
@@ -504,7 +504,11 @@ codeunit 98304 "Dim Unknown Key Tst ori"
     begin
         Assert.AreEqual('InvalidParameterFormat', Reply.GetText('code'), 'Code: ' + Format(Reply));
         Assert.AreEqual('selection[1].entryNos', Reply.GetText('parameter'), 'Parameter: ' + Format(Reply));
-        Assert.AreEqual(ReceivedText, Reply.GetText('received'), 'Received: ' + Format(Reply));
+        // Foundation leaves received out when the value sent is an empty string.
+        if ReceivedText = '' then
+            Assert.IsFalse(Reply.Contains('received'), 'No received: ' + Format(Reply))
+        else
+            Assert.AreEqual(ReceivedText, Reply.GetText('received'), 'Received: ' + Format(Reply));
         Assert.AreEqual(ExpectedText, Reply.GetText('expected'), 'Expected: ' + Format(Reply));
         Assert.AreEqual(ErrorText, Reply.GetText('error'), 'Error: ' + Format(Reply));
         AssertContains(Reply.GetText('nextStep'), 'entryNos');
