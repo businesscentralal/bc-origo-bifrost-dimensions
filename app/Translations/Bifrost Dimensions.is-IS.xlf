@@ -262,9 +262,9 @@
           <note from="Xliff Generator" annotates="general" priority="3">Codeunit Dim Corr Preview Impl ori - NamedType FormatLbl</note>
         </trans-unit>
         <trans-unit id="Codeunit 234602278 - NamedType 4063910082" size-unit="char" translate="yes" xml:space="preserve">
-          <source>Send arrays for selection and changes, text for reason, a whole number for maxRows and a boolean for allowPartial.</source>
-          <target>Sendu fylki fyrir selection og changes, texta fyrir reason, heiltölu fyrir maxRows og boole-gildi fyrir allowPartial.</target>
-          <note from="Developer" annotates="general" priority="2">is-IS=Sendu fylki fyrir selection og changes, texta fyrir reason, heiltölu fyrir maxRows og boole-gildi fyrir allowPartial.</note>
+          <source>Send arrays for selection, changes and entryNos, text for reason, a whole number for maxRows and a boolean for allowPartial.</source>
+          <target>Sendu fylki fyrir selection, changes og entryNos, texta fyrir reason, heiltölu fyrir maxRows og boole-gildi fyrir allowPartial.</target>
+          <note from="Developer" annotates="general" priority="2">is-IS=Sendu fylki fyrir selection, changes og entryNos, texta fyrir reason, heiltölu fyrir maxRows og boole-gildi fyrir allowPartial.</note>
           <note from="Xliff Generator" annotates="general" priority="3">Codeunit Dim Corr Preview Impl ori - NamedType FormatNextLbl</note>
         </trans-unit>
         <trans-unit id="Codeunit 234602278 - NamedType 1290244428" size-unit="char" translate="yes" xml:space="preserve">

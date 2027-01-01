@@ -1,4 +1,4 @@
-namespace Origo.Bifrost.Dimensions.Test;
+﻿namespace Origo.Bifrost.Dimensions.Test;
 
 using Microsoft.Finance.Dimension;
 using Microsoft.Finance.GeneralLedger.Ledger;
@@ -12,7 +12,7 @@ using System.Utilities;
 
 /// <summary>
 /// Tests entryNos with keys that do not exist or are not entry numbers (#52): Preview and Run refuse the whole request, Find refuses a
-/// malformed entry number, and a background run fails when a selected row is gone. Requests go through the dispatcher in English and Icelandic.
+/// malformed entry number, and a background run fails when a selected row is gone. Also entryNos or a key of the wrong JSON type (#64). Requests go through the dispatcher in English and Icelandic.
 /// </summary>
 codeunit 98304 "Dim Unknown Key Tst ori"
 {
@@ -37,6 +37,7 @@ codeunit 98304 "Dim Unknown Key Tst ori"
         BodyTok: Label '{"selection":[%1],"changes":[{"code":"XDIMK","action":"set","value":"XKB"}],"reason":"Issue 52"%2}', Locked = true;
         RemoveBodyTok: Label '{"selection":[%1],"changes":[{"code":"XDIMK","action":"remove"}],"reason":"Issue 52"}', Locked = true;
         ItemTok: Label '{"target":"%1","entryNos":[%2]}', Locked = true;
+        NotAListTok: Label '{"target":"%1","entryNos":%2}', Locked = true;
 
     /// <summary>AC1: an entry number without a row is RecordNotFound, in English and Icelandic, without rows and previewToken.</summary>
     [Test]
@@ -385,6 +386,156 @@ codeunit 98304 "Dim Unknown Key Tst ori"
         AssertUnknownKey(Refused, 'selection[1].entryNos[1]', AbsentText);
         AssertSuccess(Found);
         Cleanup();
+    end;
+
+    /// <summary>#64: entryNos that is text, a number, an object or null is InvalidParameterFormat in Preview and Run, in English and Icelandic.</summary>
+    [Test]
+    procedure Scenario_64_EntryNosThatIsNotAListIsRefused()
+    var
+        LastCorrectionNo: Integer;
+        SavedLanguage: Integer;
+    begin
+        // [GIVEN] A request whose entryNos is not a list
+        Initialize();
+        LastCorrectionNo := LastCorrection();
+        SavedLanguage := GlobalLanguage();
+        // [WHEN] Previewing and running it in English [THEN] The parameter is named and no platform error is raised
+        GlobalLanguage(1033);
+        AssertNotAList('""', '', 'selection[1].entryNos has the wrong type.', 'an array');
+        AssertNotAList('"abc"', 'abc', 'selection[1].entryNos has the wrong type.', 'an array');
+        AssertNotAList('5', '5', 'selection[1].entryNos has the wrong type.', 'an array');
+        AssertNotAList('{}', '{}', 'selection[1].entryNos has the wrong type.', 'an array');
+        AssertNotAList('null', 'null', 'selection[1].entryNos has the wrong type.', 'an array');
+        // [WHEN] The same in Icelandic [THEN] The same refusal is in Icelandic
+        GlobalLanguage(1039);
+        AssertNotAList('""', '', 'selection[1].entryNos er af röngu tagi.', 'fylki');
+        AssertNotAList('"abc"', 'abc', 'selection[1].entryNos er af röngu tagi.', 'fylki');
+        AssertNotAList('5', '5', 'selection[1].entryNos er af röngu tagi.', 'fylki');
+        AssertNotAList('{}', '{}', 'selection[1].entryNos er af röngu tagi.', 'fylki');
+        AssertNotAList('null', 'null', 'selection[1].entryNos er af röngu tagi.', 'fylki');
+        GlobalLanguage(SavedLanguage);
+        Assert.AreEqual(LastCorrectionNo, LastCorrection(), 'No correction is logged');
+        Cleanup();
+    end;
+
+    /// <summary>#64: a wrong entryNos gives one error for the item and is collected with the other problems of the request.</summary>
+    [Test]
+    procedure Scenario_64_EntryNosThatIsNotAListIsCollected()
+    var
+        Reply: JsonObject;
+    begin
+        Initialize();
+        Reply := InvokePreview(StrSubstNo(BodyTok, StrSubstNo(NotAListTok, 'G/L Entry', '""'), ',"maxRows":0'));
+        Assert.AreEqual('MultipleErrors', Reply.GetText('code'), 'Collected: ' + Format(Reply));
+        Assert.AreEqual(2, Reply.GetArray('errors').Count(), 'Every problem: ' + Format(Reply));
+        AssertCollected(Reply, 0, 'InvalidParameterFormat', 'selection[1].entryNos', '');
+        AssertCollected(Reply, 1, 'InvalidParameter', 'maxRows', '0');
+        AssertNoPreview(Reply);
+        Cleanup();
+    end;
+
+    /// <summary>#64: a key in entryNos that is an object or a list is InvalidParameter, as a null key is, in Find, Preview and Run.</summary>
+    [Test]
+    procedure Scenario_64_KeyThatIsAnObjectOrAListIsRefused()
+    var
+        LastCorrectionNo: Integer;
+        SavedLanguage: Integer;
+    begin
+        Initialize();
+        LastCorrectionNo := LastCorrection();
+        SavedLanguage := GlobalLanguage();
+        GlobalLanguage(1033);
+        AssertKeyNotAValue('{}', 'entryNos needs a target');
+        AssertKeyNotAValue('[1]', 'entryNos needs a target');
+        GlobalLanguage(1039);
+        AssertKeyNotAValue('{}', 'entryNos þarf target');
+        AssertKeyNotAValue('[1]', 'entryNos þarf target');
+        GlobalLanguage(SavedLanguage);
+        Assert.AreEqual(LastCorrectionNo, LastCorrection(), 'No correction is logged');
+        Cleanup();
+    end;
+
+    /// <summary>#64: an empty list, a list without target and an item without entryNos and documentNo are still InvalidParameter.</summary>
+    [Test]
+    procedure Scenario_64_EmptyListAndMissingTargetStayInvalidParameter()
+    begin
+        Initialize();
+        AssertInvalidItem(StrSubstNo(NotAListTok, 'G/L Entry', '[]'), 'selection[1].entryNos');
+        AssertInvalidItem('{"entryNos":[1]}', 'selection[1].entryNos');
+        AssertInvalidItem('{"target":"G/L Entry"}', 'selection[1]');
+        Cleanup();
+    end;
+
+    /// <summary>#64: a user with only the Dimensions read role and the base-application read role gets the same refusal.</summary>
+    [Test]
+    procedure Permissions_64_ReadRoleGetsTheRefusal()
+    var
+        LowerPermissions: Codeunit "Library - Lower Permissions";
+        Refused: JsonObject;
+    begin
+        Initialize();
+        LowerPermissions.SetExactPermissionSet('BIFROST DIMRead ori');
+        LowerPermissions.AddPermissionSet('D365 READ');
+        LowerPermissions.AddPermissionSet('Dim Setup Test ori');
+        Refused := InvokeSync(Enum::"Message Type ori"::"Dimensions.Correction.Preview", StrSubstNo(BodyTok, StrSubstNo(NotAListTok, 'G/L Entry', '""'), ''));
+        LowerPermissions.SetOutsideO365Scope();
+        Assert.AreEqual('InvalidParameterFormat', Refused.GetText('code'), 'Code: ' + Format(Refused));
+        Assert.AreEqual('selection[1].entryNos', Refused.GetText('parameter'), 'Parameter: ' + Format(Refused));
+        AssertNoPreview(Refused);
+        Cleanup();
+    end;
+
+    // The value is refused with a target, without one and together with documentNo, by both types.
+    local procedure AssertNotAList(ValueJson: Text; ReceivedText: Text; ErrorText: Text; ExpectedText: Text)
+    var
+        Items: List of [Text];
+        Item: Text;
+    begin
+        Items.Add(StrSubstNo(NotAListTok, 'G/L Entry', ValueJson));
+        Items.Add('{"entryNos":' + ValueJson + '}');
+        Items.Add('{"target":"G/L Entry","documentNo":"' + DocumentTok + '","entryNos":' + ValueJson + '}');
+        foreach Item in Items do begin
+            AssertNotAListReply(InvokePreview(StrSubstNo(BodyTok, Item, '')), ReceivedText, ErrorText, ExpectedText);
+            AssertNotAListReply(InvokeRun(StrSubstNo(BodyTok, Item, '')), ReceivedText, ErrorText, ExpectedText);
+        end;
+    end;
+
+    local procedure AssertNotAListReply(Reply: JsonObject; ReceivedText: Text; ErrorText: Text; ExpectedText: Text)
+    begin
+        Assert.AreEqual('InvalidParameterFormat', Reply.GetText('code'), 'Code: ' + Format(Reply));
+        Assert.AreEqual('selection[1].entryNos', Reply.GetText('parameter'), 'Parameter: ' + Format(Reply));
+        Assert.AreEqual(ReceivedText, Reply.GetText('received'), 'Received: ' + Format(Reply));
+        Assert.AreEqual(ExpectedText, Reply.GetText('expected'), 'Expected: ' + Format(Reply));
+        Assert.AreEqual(ErrorText, Reply.GetText('error'), 'Error: ' + Format(Reply));
+        AssertContains(Reply.GetText('nextStep'), 'entryNos');
+        AssertNoPreview(Reply);
+    end;
+
+    local procedure AssertKeyNotAValue(KeyJson: Text; ErrorText: Text)
+    begin
+        AssertKeyReply(InvokeFind('{"target":"G/L Entry","entryNos":[' + KeyJson + ']}'), 'entryNos[1]', KeyJson, ErrorText);
+        AssertKeyReply(InvokePreview(StrSubstNo(BodyTok, GLItem(KeyJson), '')), 'selection[1].entryNos[1]', KeyJson, '');
+        AssertKeyReply(InvokeRun(StrSubstNo(BodyTok, GLItem(KeyJson), '')), 'selection[1].entryNos[1]', KeyJson, '');
+    end;
+
+    local procedure AssertKeyReply(Reply: JsonObject; Parameter: Text; ReceivedText: Text; ErrorText: Text)
+    begin
+        Assert.AreEqual('InvalidParameter', Reply.GetText('code'), 'Code: ' + Format(Reply));
+        Assert.AreEqual(Parameter, Reply.GetText('parameter'), 'Parameter: ' + Format(Reply));
+        Assert.AreEqual(ReceivedText, Reply.GetText('received'), 'Received: ' + Format(Reply));
+        if ErrorText <> '' then
+            AssertContains(Reply.GetText('error'), ErrorText);
+        AssertNoPreview(Reply);
+    end;
+
+    local procedure AssertInvalidItem(Item: Text; Parameter: Text)
+    var
+        Reply: JsonObject;
+    begin
+        Reply := InvokePreview(StrSubstNo(BodyTok, Item, ''));
+        Assert.AreEqual('InvalidParameter', Reply.GetText('code'), 'Code: ' + Format(Reply));
+        Assert.AreEqual(Parameter, Reply.GetText('parameter'), 'Parameter: ' + Format(Reply));
+        AssertNoPreview(Reply);
     end;
 
     local procedure AssertMalformed(KeyJson: Text; ReceivedText: Text; ExpectedText: Text)

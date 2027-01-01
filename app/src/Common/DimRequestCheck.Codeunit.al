@@ -73,6 +73,16 @@ codeunit 10076526 "Dim Request Check ori"
         exit(CopyStr(Serialized, 1, 250));
     end;
 
+    /// <summary>Tells whether a key in entryNos is a plain value: not an object, a list or null.</summary>
+    /// <returns>True for a value other than null.</returns>
+    procedure IsKeyValue(Token: JsonToken): Boolean
+    begin
+        // AL evaluates every part of a boolean expression, so AsValue() must not be reached for an object or a list.
+        if not Token.IsValue() then
+            exit(false);
+        exit(not Token.AsValue().IsNull());
+    end;
+
     /// <summary>Answers the collected errors, when there are any.</summary>
     /// <returns>True when the request is clean; false when the answer was set.</returns>
     procedure Finish(var Argument: Record "Message Argument ori"): Boolean

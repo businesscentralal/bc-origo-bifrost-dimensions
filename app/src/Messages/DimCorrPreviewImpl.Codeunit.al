@@ -45,7 +45,7 @@ codeunit 10076500 "Dim Corr Preview Impl ori" implements "Msg Interface ori", "M
         ReasonMissingLbl: Label 'reason is required by the dimension correction setup.', Comment = 'is-IS=Uppsetning víddaleiðréttinga krefst reason.';
         ReasonNextLbl: Label 'Send reason as text, or turn requireReason off with Dimensions.Setup.Set.', Comment = 'is-IS=Sendu reason sem texta, eða slökktu á requireReason með Dimensions.Setup.Set.';
         FormatLbl: Label '%1 has the wrong type.', Comment = '%1 = parameter name; is-IS=%1 er af röngu tagi.';
-        FormatNextLbl: Label 'Send arrays for selection and changes, text for reason, a whole number for maxRows and a boolean for allowPartial.', Comment = 'is-IS=Sendu fylki fyrir selection og changes, texta fyrir reason, heiltölu fyrir maxRows og boole-gildi fyrir allowPartial.';
+        FormatNextLbl: Label 'Send arrays for selection, changes and entryNos, text for reason, a whole number for maxRows and a boolean for allowPartial.', Comment = 'is-IS=Sendu fylki fyrir selection, changes og entryNos, texta fyrir reason, heiltölu fyrir maxRows og boole-gildi fyrir allowPartial.';
         MaxRowsLbl: Label 'maxRows must be a whole number from 1 to 100000.', Comment = 'is-IS=maxRows verður að vera heiltala frá 1 til 100000.';
         MaxRowsNextLbl: Label 'Send maxRows between 1 and 100000, or omit it for 5000.', Comment = 'is-IS=Sendu maxRows á bilinu 1 til 100000, eða slepptu því fyrir 5000.';
         TooManyLbl: Label 'The selection has more than %1 rows.', Comment = '%1 = maxRows; is-IS=Valið inniheldur fleiri en %1 línur.';
@@ -279,32 +279,37 @@ codeunit 10076500 "Dim Corr Preview Impl ori" implements "Msg Interface ori", "M
                 if DocumentNo <> '' then
                     Normalized.Add('documentNo', DocumentNo);
                 if Entry.Get('entryNos', Keys) then begin
-                    if (not Keys.IsArray()) or (TargetName = '') or (Keys.AsArray().Count() = 0) then begin
+                    // AL evaluates every part of a boolean expression, so the type is checked on its own before AsArray().
+                    if not Keys.IsArray() then begin
                         ItemIsValid := false;
-                        Argument.AddError(Enum::"Bifrost Error Code ori"::InvalidParameter, SelectionItemLbl, Path + '.entryNos', Check.Received(Keys), SelectionExpectedLbl, SelectionItemNextLbl);
-                    end else begin
-                        KeyIndex := 0;
-                        if TargetIsKnown then
-                            KeyIsNumeric := Registry.HasNumericKey(Target);
-                        foreach KeyItem in Keys.AsArray() do begin
-                            KeyIndex += 1;
-                            if (not KeyItem.IsValue()) or KeyItem.AsValue().IsNull() then begin
-                                ItemIsValid := false;
-                                Argument.AddError(Enum::"Bifrost Error Code ori"::InvalidParameter, SelectionItemLbl, StrSubstNo(SelectionEntryPathLbl, Path, KeyIndex), Check.Received(KeyItem), SelectionExpectedLbl, SelectionItemNextLbl);
-                            end else begin
-                                KeyItem.WriteTo(Serialized);
-                                if CopyStr(Serialized, 1, 1) = '"' then
-                                    KeyText := KeyItem.AsValue().AsText()
-                                else
-                                    KeyText := Serialized;
-                                NormalizedKeys.Add(KeyText);
-                                if TargetIsKnown then
-                                    if not CheckKey(Argument, Target, KeyIsNumeric, KeyItem, KeyText, StrSubstNo(SelectionEntryPathLbl, Path, KeyIndex)) then
-                                        ItemIsValid := false;
+                        Argument.AddError(Enum::"Bifrost Error Code ori"::InvalidParameterFormat, StrSubstNo(FormatLbl, Path + '.entryNos'), Path + '.entryNos', Check.Received(Keys), ArrayExpectedLbl, FormatNextLbl);
+                    end else
+                        if (TargetName = '') or (Keys.AsArray().Count() = 0) then begin
+                            ItemIsValid := false;
+                            Argument.AddError(Enum::"Bifrost Error Code ori"::InvalidParameter, SelectionItemLbl, Path + '.entryNos', Check.Received(Keys), SelectionExpectedLbl, SelectionItemNextLbl);
+                        end else begin
+                            KeyIndex := 0;
+                            if TargetIsKnown then
+                                KeyIsNumeric := Registry.HasNumericKey(Target);
+                            foreach KeyItem in Keys.AsArray() do begin
+                                KeyIndex += 1;
+                                if not Check.IsKeyValue(KeyItem) then begin
+                                    ItemIsValid := false;
+                                    Argument.AddError(Enum::"Bifrost Error Code ori"::InvalidParameter, SelectionItemLbl, StrSubstNo(SelectionEntryPathLbl, Path, KeyIndex), Check.Received(KeyItem), SelectionExpectedLbl, SelectionItemNextLbl);
+                                end else begin
+                                    KeyItem.WriteTo(Serialized);
+                                    if CopyStr(Serialized, 1, 1) = '"' then
+                                        KeyText := KeyItem.AsValue().AsText()
+                                    else
+                                        KeyText := Serialized;
+                                    NormalizedKeys.Add(KeyText);
+                                    if TargetIsKnown then
+                                        if not CheckKey(Argument, Target, KeyIsNumeric, KeyItem, KeyText, StrSubstNo(SelectionEntryPathLbl, Path, KeyIndex)) then
+                                            ItemIsValid := false;
+                                end;
                             end;
+                            Normalized.Add('entryNos', NormalizedKeys);
                         end;
-                        Normalized.Add('entryNos', NormalizedKeys);
-                    end;
                 end else
                     if (DocumentNo = '') and ItemIsValid then begin
                         ItemIsValid := false;
