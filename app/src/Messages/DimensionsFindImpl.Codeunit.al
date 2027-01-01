@@ -121,6 +121,8 @@ codeunit 10076494 "Dimensions Find Impl ori" implements "Msg Interface ori", "Ms
         TargetExpectedLbl: Label 'a registry name from Dimensions.Entries.Find, or documentNo', Comment = 'is-IS=heiti úr skránni í Dimensions.Entries.Find, eða documentNo';
         EntryNosExpectedLbl: Label 'a number or text key, at most 1000 keys', Comment = 'is-IS=tölu- eða textalykill, í mesta lagi 1000 lyklar';
         EntryNosNextStepLbl: Label 'Send target together with entryNos, using the keys of that table.', Comment = 'is-IS=Sendu target ásamt entryNos með lyklum þeirrar töflu.';
+        BooleanExpectedLbl: Label 'true or false', Comment = 'is-IS=true eða false';
+        IncludeLinesNextStepLbl: Label 'Send includeLines as true or false, or omit it.', Comment = 'is-IS=Sendu includeLines sem true eða false, eða slepptu því.';
 
     /// <summary>Reports availability.</summary>
     procedure IsEnabled(): Boolean
@@ -198,7 +200,7 @@ codeunit 10076494 "Dimensions Find Impl ori" implements "Msg Interface ori", "Ms
             Registry.FindTarget(TargetName, Target);
             Descriptor := Describe(Target);
             CollectTarget(Descriptor, false, Rows);
-            if IncludeLines and (DocumentNo <> '') then
+            if IncludeLines and (DocumentNo <> '') and Descriptor.Contains('lineTableNo') then
                 CollectTarget(Descriptor, true, Rows);
             Response.Add('rowCount', Rows.Count());
             Response.Add('truncated', Truncated);
@@ -525,8 +527,8 @@ codeunit 10076494 "Dimensions Find Impl ori" implements "Msg Interface ori", "Ms
         if DatesAreValid and (PostingDateFrom <> 0D) and (PostingDateTo <> 0D) and (PostingDateFrom > PostingDateTo) then
             Argument.AddError(Enum::"Bifrost Error Code ori"::InvalidParameter, DateRangeLbl, 'postingDateFrom', Format(PostingDateFrom, 0, 9), '', DateRangeNextStepLbl);
         if Request.Get('includeLines', Token) then
-            if Token.IsValue() then
-                IncludeLines := Token.AsValue().AsBoolean();
+            if not ReadBoolean(Token, IncludeLines) then
+                Argument.AddError(Enum::"Bifrost Error Code ori"::InvalidParameterFormat, StrSubstNo(FormatLbl, 'includeLines'), 'includeLines', Check.Received(Token), BooleanExpectedLbl, IncludeLinesNextStepLbl);
         if Request.Get('dimensions', Token) then
             if not Token.IsArray() then
                 Argument.AddError(Enum::"Bifrost Error Code ori"::InvalidParameterFormat, StrSubstNo(FormatLbl, 'dimensions'), 'dimensions', Check.Received(Token), ArrayExpectedLbl, FormatNextStepLbl)
@@ -550,6 +552,18 @@ codeunit 10076494 "Dimensions Find Impl ori" implements "Msg Interface ori", "Ms
         if not Evaluate(MaxRows, Serialized) then
             exit(false);
         exit((MaxRows >= 1) and (MaxRows <= 1000));
+    end;
+
+    local procedure ReadBoolean(Token: JsonToken; var Value: Boolean): Boolean
+    begin
+        if not Token.IsValue() then
+            exit(false);
+        if Token.AsValue().IsNull() then
+            exit(false);
+        if not (LowerCase(Token.AsValue().AsText()) in ['true', 'false']) then
+            exit(false);
+        Value := Token.AsValue().AsBoolean();
+        exit(true);
     end;
 
     local procedure ReadOptionalText(var Argument: Record "Message Argument ori"; Request: JsonObject; Name: Text; var Value: Text): Boolean
@@ -691,7 +705,7 @@ codeunit 10076494 "Dimensions Find Impl ori" implements "Msg Interface ori", "Ms
         Parameters.Add(Contracts.Parameter('sourceNo', 'string', false, 'Source no. as the target defines it: account, customer, vendor, item, job and so on.'));
         Parameters.Add(Contracts.Parameter('dimensions', 'array', false, 'Array of {code, value} that must all match the current dimension set. value "" means the dimension is missing.'));
         Parameters.Add(Contracts.Parameter('entryNos', 'array', false, 'Explicit keys of the target (entry numbers, or document numbers for a document target). Needs target.'));
-        Parameters.Add(Contracts.Parameter('includeLines', 'boolean', false, 'For a document target with documentNo: also return the lines of that document. Default false.'));
+        Parameters.Add(Contracts.Parameter('includeLines', 'boolean', false, 'For a document target with documentNo: also return the lines of that document. Ledger targets have no lines; the value is ignored. Default false.'));
         Parameter := Contracts.Parameter('maxRows', 'integer', false, 'Maximum rows to return, 1 to 1000. Default 100.');
         Parameter.Add('minimum', 1);
         Parameter.Add('maximum', 1000);
@@ -735,7 +749,7 @@ codeunit 10076494 "Dimensions Find Impl ori" implements "Msg Interface ori", "Ms
     begin
         Errors.Add(Contracts.ErrorEntry(Enum::"Bifrost Error Code ori"::MissingParameter, 'Neither target nor documentNo is given.', 'Send target, or documentNo to search every table.'));
         Errors.Add(Contracts.ErrorEntry(Enum::"Bifrost Error Code ori"::InvalidParameter, 'Unknown target (the valid names are listed), unknown dimension code, postingDateFrom after postingDateTo, maxRows outside 1-1000, or invalid entryNos.', 'Follow the parameters chapter; nothing was written.'));
-        Errors.Add(Contracts.ErrorEntry(Enum::"Bifrost Error Code ori"::InvalidParameterFormat, 'A parameter has the wrong type or date format, or a key in entryNos of a ledger target is not a whole number. A whole number without a row is not an error: the answer is Success with rowCount 0.', 'Send text, YYYY-MM-DD dates and arrays as described.'));
+        Errors.Add(Contracts.ErrorEntry(Enum::"Bifrost Error Code ori"::InvalidParameterFormat, 'A parameter has the wrong type or date format, or a key in entryNos of a ledger target is not a whole number. A whole number without a row is not an error: the answer is Success with rowCount 0.', 'Send text, YYYY-MM-DD dates, arrays and true or false as described.'));
         Errors.Add(Contracts.ErrorEntry(Enum::"Bifrost Error Code ori"::MultipleErrors, 'Two or more request values are wrong. Every problem is listed in errors[] with its parameter path (for example changes[1].action), the value received and what was expected.', 'Fix every listed parameter and send the request again.'));
         exit(true);
     end;

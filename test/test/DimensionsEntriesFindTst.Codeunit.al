@@ -7,6 +7,7 @@ using Microsoft.Finance.GeneralLedger.Ledger;
 using Microsoft.Sales.History;
 using System.TestLibraries.Security.AccessControl;
 using System.TestLibraries.Utilities;
+using System.Utilities;
 
 /// <summary>
 /// Tests Dimensions.Entries.Find and the supported-table registry: filters, dimension matching, grouping, errors,
@@ -29,6 +30,7 @@ codeunit 98302 "Dim Entries Find Tst ori"
         DimensionTok: Label 'XDIMT', Locked = true;
         ValueATok: Label 'XVA', Locked = true;
         ValueBTok: Label 'XVB', Locked = true;
+        CallLanguage: Integer;
 
     /// <summary>AC1+AC2: G/L entries are found by document no. with their dimensions sorted by code.</summary>
     [Test]
@@ -358,6 +360,203 @@ codeunit 98302 "Dim Entries Find Tst ori"
         Assert.IsTrue(StrPos(Reply.GetText('error'), 'G/L Entry') > 0, 'Valid names stay listed: ' + Format(Reply));
     end;
 
+    /// <summary>#61: a ledger target ignores includeLines, with a matching and an unmatched document no., in 1033 and 1039.</summary>
+    [Test]
+    procedure Scenario_Issue61_LedgerTargetIgnoresIncludeLines()
+    var
+        LowerPermissions: Codeunit "Library - Lower Permissions";
+        Language: Integer;
+        Before: Text;
+        Expected: Text;
+        Reply: JsonObject;
+    begin
+        // [GIVEN] One G/L entry with a dimension
+        Initialize();
+        SeedGLEntry(DocumentTok, ValueATok);
+        Before := Snapshot();
+        // [GIVEN] A user holding only the Dimensions read role, D365 READ and the test platform set
+        LowerPermissions.SetExactPermissionSet('BIFROST DIMRead ori');
+        LowerPermissions.AddPermissionSet('D365 READ');
+        LowerPermissions.AddPermissionSet('Dim Setup Test ori');
+
+        foreach Language in Languages() do begin
+            CallLanguage := Language;
+            // [WHEN] includeLines is omitted, false and true for a matching document no.
+            Reply := Invoke(StrSubstNo('{"target":"G/L Entry","documentNo":"%1"}', DocumentTok));
+            AssertSuccess(Reply);
+            Assert.AreEqual(1, Reply.GetInteger('rowCount'), 'One match');
+            Assert.IsFalse(Reply.GetBoolean('truncated'), 'Not truncated');
+            Expected := Format(Reply);
+            // [THEN] All three answers are identical
+            Assert.AreEqual(Expected, Format(Invoke(StrSubstNo('{"target":"G/L Entry","documentNo":"%1","includeLines":false}', DocumentTok))), 'false equals omitted');
+            Assert.AreEqual(Expected, Format(Invoke(StrSubstNo('{"target":"G/L Entry","documentNo":"%1","includeLines":true}', DocumentTok))), 'true equals omitted');
+
+            // [WHEN/THEN] An unmatched document no. is a successful empty result in all three cases
+            AssertEmpty(Invoke('{"target":"G/L Entry","documentNo":"XDIMT-NOMATCH"}'));
+            AssertEmpty(Invoke('{"target":"G/L Entry","documentNo":"XDIMT-NOMATCH","includeLines":false}'));
+            AssertEmpty(Invoke('{"target":"G/L Entry","documentNo":"XDIMT-NOMATCH","includeLines":true}'));
+        end;
+        LowerPermissions.SetOutsideO365Scope();
+
+        // [THEN] The source data is unchanged
+        Assert.AreEqual(Before, Snapshot(), 'Nothing is written');
+    end;
+
+    /// <summary>#61: every ledger target answers an unmatched document no. with includeLines=true as an empty result.</summary>
+    [Test]
+    procedure Scenario_Issue61_EveryLedgerTargetAcceptsIncludeLines()
+    var
+        Registry: Codeunit "Dim Target Registry ori";
+        Implementation: Interface "Dim. Correction Target ori";
+        Target: Enum "Dim. Correction Target ori";
+        Targets: List of [Integer];
+        Descriptor: JsonObject;
+        Language: Integer;
+        Ordinal: Integer;
+        Ledgers: Integer;
+    begin
+        Initialize();
+        Registry.ListAvailable(Targets);
+        foreach Language in Languages() do begin
+            CallLanguage := Language;
+            Ledgers := 0;
+            foreach Ordinal in Targets do begin
+                Target := Enum::"Dim. Correction Target ori".FromInteger(Ordinal);
+                Implementation := Target;
+                Descriptor := Implementation.Describe(Target);
+                if not Descriptor.Contains('lineTableNo') then begin
+                    AssertEmpty(Invoke(StrSubstNo('{"target":"%1","documentNo":"XDIMT-NOMATCH","includeLines":true}', Descriptor.GetText('name'))));
+                    Ledgers += 1;
+                end;
+            end;
+            Assert.IsTrue(Ledgers >= 17, 'Every ledger target was asked: ' + Format(Ledgers));
+        end;
+    end;
+
+    /// <summary>#61: a posted document target still returns its lines only with includeLines=true, in 1033 and 1039.</summary>
+    [Test]
+    procedure Scenario_Issue61_DocumentTargetKeepsLines()
+    var
+        Language: Integer;
+        Before: Text;
+        Expected: Text;
+        Reply: JsonObject;
+    begin
+        // [GIVEN] A posted sales invoice with one line
+        Initialize();
+        SeedSalesInvoice(DocumentTok, ValueBTok);
+        Before := Snapshot();
+
+        foreach Language in Languages() do begin
+            CallLanguage := Language;
+            // [WHEN/THEN] Omitted and false return the header only
+            Reply := Invoke(StrSubstNo('{"target":"Sales Invoice","documentNo":"%1"}', DocumentTok));
+            Assert.AreEqual(1, Reply.GetInteger('rowCount'), 'Header only');
+            Expected := Format(Reply);
+            Assert.AreEqual(Expected, Format(Invoke(StrSubstNo('{"target":"Sales Invoice","documentNo":"%1","includeLines":false}', DocumentTok))), 'false equals omitted');
+            // [WHEN/THEN] true, as a boolean or as text, adds the line
+            Reply := Invoke(StrSubstNo('{"target":"Sales Invoice","documentNo":"%1","includeLines":true}', DocumentTok));
+            Assert.AreEqual(2, Reply.GetInteger('rowCount'), 'Header and line');
+            Assert.IsFalse(Reply.GetBoolean('truncated'), 'Not truncated');
+            Assert.AreEqual('Sales Invoice', Reply.GetArray('rows').GetObject(0).GetText('table'), 'Header row');
+            Assert.AreEqual('Sales Invoice Line', Reply.GetArray('rows').GetObject(1).GetText('table'), 'Line row');
+            Assert.AreEqual(Format(Reply), Format(Invoke(StrSubstNo('{"target":"Sales Invoice","documentNo":"%1","includeLines":"true"}', DocumentTok))), 'Text true');
+        end;
+
+        // [THEN] The source data is unchanged
+        Assert.AreEqual(Before, Snapshot(), 'Nothing is written');
+    end;
+
+    /// <summary>#61: includeLines that is not true or false is refused with a typed, translated error.</summary>
+    [Test]
+    procedure Scenario_Issue61_IncludeLinesWrongTypeIsRefused()
+    var
+        Values: List of [Text];
+        Value: Text;
+        Language: Integer;
+        Reply: JsonObject;
+    begin
+        Initialize();
+        Values.Add('"yes"');
+        Values.Add('""');
+        Values.Add('1');
+        Values.Add('null');
+        Values.Add('[true]');
+        Values.Add('{"value":true}');
+
+        foreach Language in Languages() do begin
+            CallLanguage := Language;
+            foreach Value in Values do begin
+                Reply := Invoke(StrSubstNo('{"target":"G/L Entry","documentNo":"%1","includeLines":%2}', DocumentTok, Value));
+                AssertRefusal(Reply, 'InvalidParameterFormat');
+                Assert.AreEqual('includeLines', Reply.GetText('parameter'), 'Parameter: ' + Format(Reply));
+                if Language = 1039 then begin
+                    Assert.AreEqual('includeLines er af röngu tagi.', Reply.GetText('error'), 'Icelandic error');
+                    Assert.AreEqual('Sendu includeLines sem true eða false, eða slepptu því.', Reply.GetText('nextStep'), 'Icelandic next step');
+                end else begin
+                    Assert.AreEqual('includeLines has the wrong type.', Reply.GetText('error'), 'English error');
+                    Assert.AreEqual('Send includeLines as true or false, or omit it.', Reply.GetText('nextStep'), 'English next step');
+                end;
+            end;
+            // [THEN] It is collected together with other wrong values
+            Reply := Invoke('{"target":"G/L Entry","maxRows":0,"includeLines":"yes"}');
+            AssertCollected(Reply, 2);
+            AssertCollectedError(Reply, 1, 'InvalidParameterFormat', 'includeLines', 'yes');
+        end;
+    end;
+
+    local procedure Languages() Result: List of [Integer]
+    begin
+        Result.Add(1033);
+        Result.Add(1039);
+    end;
+
+    local procedure AssertEmpty(Reply: JsonObject)
+    begin
+        AssertSuccess(Reply);
+        Assert.AreEqual(0, Reply.GetInteger('rowCount'), 'No rows: ' + Format(Reply));
+        Assert.IsFalse(Reply.GetBoolean('truncated'), 'Not truncated');
+        Assert.AreEqual(0, Reply.GetArray('rows').Count(), 'Empty rows');
+    end;
+
+    local procedure Snapshot() Result: Text
+    var
+        GLEntry: Record "G/L Entry";
+        Header: Record "Sales Invoice Header";
+        Line: Record "Sales Invoice Line";
+    begin
+        Result := StrSubstNo('%1/%2/%3', GLEntry.Count(), Header.Count(), Line.Count());
+        GLEntry.SetFilter("Document No.", 'XDIMT*');
+        if GLEntry.FindSet() then
+            repeat
+                Result += FieldValues(GLEntry);
+            until GLEntry.Next() = 0;
+        Header.SetFilter("No.", 'XDIMT*');
+        if Header.FindSet() then
+            repeat
+                Result += FieldValues(Header);
+            until Header.Next() = 0;
+        Line.SetFilter("Document No.", 'XDIMT*');
+        if Line.FindSet() then
+            repeat
+                Result += FieldValues(Line);
+            until Line.Next() = 0;
+    end;
+
+    local procedure FieldValues(Source: Variant) Result: Text
+    var
+        RecRef: RecordRef;
+        FieldRef: FieldRef;
+        Index: Integer;
+    begin
+        RecRef.GetTable(Source);
+        for Index := 1 to RecRef.FieldCount() do begin
+            FieldRef := RecRef.FieldIndex(Index);
+            if (FieldRef.Class() = FieldClass::Normal) and not (FieldRef.Type() in [FieldType::Blob, FieldType::Media, FieldType::MediaSet]) then
+                Result += '|' + Format(FieldRef.Value(), 0, 9);
+        end;
+    end;
+
     local procedure Initialize()
     var
         Dimension: Record Dimension;
@@ -366,6 +565,7 @@ codeunit 98302 "Dim Entries Find Tst ori"
         InvoiceHeader: Record "Sales Invoice Header";
         InvoiceLine: Record "Sales Invoice Line";
     begin
+        CallLanguage := 0;
         // Codeunit isolation keeps the rows of earlier tests, so every test starts from a clean XDIMT document range.
         GLEntry.SetFilter("Document No.", 'XDIMT*');
         GLEntry.DeleteAll(false);
@@ -450,12 +650,24 @@ codeunit 98302 "Dim Entries Find Tst ori"
     local procedure Invoke(Body: Text) Reply: JsonObject
     var
         Dispatcher: Codeunit "Dispatcher ori";
+        ResponseBlob: Codeunit "Temp Blob";
         Request: BigText;
         Response: BigText;
         ResponseType: Text[100];
         TextResponse: Text;
+        ResponseStream: InStream;
+        ResponseTime: Duration;
+        EmptyTaskId: Guid;
+        MessageId: Guid;
     begin
         Request.AddText(Body);
+        if CallLanguage <> 0 then begin
+            // Only a queued call carries its own language; Execute answers in the user's language.
+            Dispatcher.EnqueueAndProcess(Enum::"Message Type ori"::"Dimensions.Entries.Find", Enum::"Message Version ori"::"1.0", '', 'XDIMTST', 'application/json', Request, EmptyTaskId, CallLanguage, MessageId, ResponseBlob, ResponseType, ResponseTime);
+            ResponseBlob.CreateInStream(ResponseStream, TextEncoding::UTF8);
+            Assert.IsTrue(Reply.ReadFrom(ResponseStream), 'Structured queued response');
+            exit;
+        end;
         Dispatcher.Execute(Enum::"Message Type ori"::"Dimensions.Entries.Find", Enum::"Message Version ori"::"1.0", '', 'XDIMTST', 'application/json', Request, Response, ResponseType, true);
         Response.GetSubText(TextResponse, 1);
         Assert.IsTrue(Reply.ReadFrom(TextResponse), 'Structured dispatch response');
