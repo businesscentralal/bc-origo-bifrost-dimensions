@@ -382,6 +382,7 @@ codeunit 98370 "Dim Corr Background Tst ori"
         Reply.Get('lines', Token);
         Token.AsArray().Get(0, Token);
         Line := Token.AsObject();
+        AssertLineFieldsDocumented(Line);
         Line.Get('oldDimensions', Dimensions);
         Assert.IsTrue(StrPos(Format(Dimensions), '"code":"XDIMT","value":"XVA"') > 0, 'Old dimensions: ' + Format(Dimensions));
         Assert.IsTrue(StrPos(Format(Dimensions), '"code":"XDIMU"') > 0, 'Old other dimension: ' + Format(Dimensions));
@@ -446,6 +447,9 @@ codeunit 98370 "Dim Corr Background Tst ori"
         Examples: JsonArray;
         Errors: JsonArray;
         Notes: Text;
+        EnglishNotes: Text;
+        EnglishResponse: Text;
+        IcelandicResponse: Text;
         SavedLanguage: Integer;
     begin
         SavedLanguage := GlobalLanguage();
@@ -458,12 +462,51 @@ codeunit 98370 "Dim Corr Background Tst ori"
         Assert.IsTrue(StrPos(Impl.GetKeywords(), 'correction log') > 0, 'English keywords');
         Assert.IsTrue(StrPos(Impl.GetDescription(), 'Lists') > 0, 'English description');
         Assert.IsTrue(StrPos(Notes, 'newest first') > 0, 'English notes');
+        EnglishNotes := Notes;
+        Response.WriteTo(EnglishResponse);
         GlobalLanguage(1039);
         Impl.GetNotes(Notes);
+        Clear(Response);
+        Impl.GetResponse(Response);
         Assert.IsTrue(StrPos(Impl.GetKeywords(), 'leiðréttingarskrá') > 0, 'Icelandic keywords: ' + Impl.GetKeywords());
         Assert.IsTrue(StrPos(Impl.GetDescription(), 'Listar') > 0, 'Icelandic description');
-        Assert.IsTrue(StrPos(Notes, 'nýjasta fyrst') > 0, 'Icelandic notes');
+        Assert.AreEqual(EnglishNotes, Notes, 'Notes are English in both languages');
+        Response.WriteTo(IcelandicResponse);
+        Assert.AreEqual(EnglishResponse, IcelandicResponse, 'Response chapter is the same in both languages');
         GlobalLanguage(SavedLanguage);
+    end;
+
+    local procedure AssertLineFieldsDocumented(Line: JsonObject)
+    var
+        Impl: Codeunit "Dim Correction Get Impl ori";
+        Response: JsonObject;
+        Documented: JsonObject;
+        Field: JsonToken;
+        Fields: JsonToken;
+        Children: JsonToken;
+        FieldName: Text;
+    begin
+        Impl.GetResponse(Response);
+        Response.Get('fields', Fields);
+        foreach Field in Fields.AsArray() do
+            if Field.AsObject().GetText('name') = 'lines' then
+                Field.AsObject().Get('children', Children);
+        foreach Field in Children.AsArray() do
+            Documented.Add(Field.AsObject().GetText('name'), Field.AsObject());
+        // [THEN] The answered line and the response chapter name the same fields, in both directions
+        foreach FieldName in Line.Keys() do
+            Assert.IsTrue(Documented.Contains(FieldName), 'Line field is not in the help: ' + FieldName);
+        foreach FieldName in Documented.Keys() do
+            Assert.IsTrue(Line.Contains(FieldName), 'Help field is not on the line: ' + FieldName);
+        AssertIntegerField(Documented.GetObject('tableNo'), 'The table number.');
+        AssertIntegerField(Documented.GetObject('oldDimensionSetId'), 'The Dimension Set ID before the correction.');
+        AssertIntegerField(Documented.GetObject('newDimensionSetId'), 'The Dimension Set ID after the correction.');
+    end;
+
+    local procedure AssertIntegerField(Field: JsonObject; Description: Text)
+    begin
+        Assert.AreEqual('integer', Field.GetText('type'), Format(Field));
+        Assert.AreEqual(Description, Field.GetText('description'), Format(Field));
     end;
 
     /// <summary>Issue 20 AC6: a refused document above the threshold is rejected before scheduling or logging.</summary>
