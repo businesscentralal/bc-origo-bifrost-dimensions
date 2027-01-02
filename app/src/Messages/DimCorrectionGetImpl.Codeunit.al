@@ -446,6 +446,7 @@ codeunit 10076521 "Dim Correction Get Impl ori" implements "Msg Interface ori", 
         Errors.Add(Contracts.ErrorEntry(Enum::"Bifrost Error Code ori"::InvalidParameterFormat, 'A parameter has the wrong type, or a date is not YYYY-MM-DD.', 'Send the types described in the parameters chapter.'));
         Errors.Add(Contracts.ErrorEntry(Enum::"Bifrost Error Code ori"::InvalidParameter, 'maxRows outside 1-1000, an unknown status, or from after to.', 'Follow the parameters chapter.'));
         Errors.Add(Contracts.ErrorEntry(Enum::"Bifrost Error Code ori"::RecordNotFound, 'correctionNo does not exist.', 'List the corrections without correctionNo.'));
+        Errors.Add(Contracts.ErrorEntry(Enum::"Bifrost Error Code ori"::UnknownParameter, 'With strict true, the request data has a key that this type does not declare. Without strict the same key only gives a warning with this code in warnings[], and the answer is otherwise unchanged.', 'Remove the key or use the declared name; see the parameters chapter.'));
         Errors.Add(Contracts.ErrorEntry(Enum::"Bifrost Error Code ori"::MultipleErrors, 'Two or more request values are wrong. Every problem is listed in errors[] with its parameter path (for example changes[1].action), the value received and what was expected.', 'Fix every listed parameter and send the request again.'));
         exit(true);
     end;

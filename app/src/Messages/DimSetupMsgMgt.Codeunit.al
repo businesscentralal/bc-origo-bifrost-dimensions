@@ -358,6 +358,7 @@ codeunit 10076499 "Dim Setup Msg Mgt ori"
     begin
         if MessageType <> MessageType::"Dimensions.Setup.Set" then begin
             Result.Add(Contracts.ErrorEntry(Enum::"Bifrost Error Code ori"::PermissionDenied, 'The user cannot read the setup.', 'Ask an administrator to assign the BIFROST DIMRead ori permission set.'));
+            Result.Add(Contracts.ErrorEntry(Enum::"Bifrost Error Code ori"::UnknownParameter, 'With strict true, the request data has a key that this type does not declare. Without strict the same key only gives a warning with this code in warnings[], and the answer is otherwise unchanged.', 'Remove the key or use the declared name; see the parameters chapter.'));
             exit;
         end;
         Result.Add(Contracts.ErrorEntry(Enum::"Bifrost Error Code ori"::MissingParameter, 'No setup value was sent.', 'Send at least one of backgroundThreshold, requireReason or blockedDimensions.'));
@@ -365,6 +366,7 @@ codeunit 10076499 "Dim Setup Msg Mgt ori"
         Result.Add(Contracts.ErrorEntry(Enum::"Bifrost Error Code ori"::InvalidParameter, 'backgroundThreshold is below 1 or above 100000.', 'Send a whole number from 1 to 100000.'));
         Result.Add(Contracts.ErrorEntry(Enum::"Bifrost Error Code ori"::RecordNotFound, 'A code in blockedDimensions is not an existing dimension. Nothing is changed.', 'Use an existing dimension code and send the whole list again.'));
         Result.Add(Contracts.ErrorEntry(Enum::"Bifrost Error Code ori"::PermissionDenied, 'The user cannot change the setup.', 'Ask an administrator to assign the BIFROST DIMFull ori permission set.'));
+        Result.Add(Contracts.ErrorEntry(Enum::"Bifrost Error Code ori"::UnknownParameter, 'The request data has a key that this type does not declare, also with strict false. Nothing was executed. parameter names the key; with two or more unknown keys the code is the same and errors[] lists each one.', 'Remove the key or use the declared name; see the parameters chapter.'));
         Result.Add(Contracts.ErrorEntry(Enum::"Bifrost Error Code ori"::MultipleErrors, 'Two or more request values are wrong. Every problem is listed in errors[] with its parameter path (for example changes[1].action), the value received and what was expected.', 'Fix every listed parameter and send the request again.'));
     end;
 

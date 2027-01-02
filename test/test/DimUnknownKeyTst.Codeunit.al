@@ -37,6 +37,10 @@ codeunit 98304 "Dim Unknown Key Tst ori"
         BodyTok: Label '{"selection":[%1],"changes":[{"code":"XDIMK","action":"set","value":"XKB"}],"reason":"Issue 52"%2}', Locked = true;
         RemoveBodyTok: Label '{"selection":[%1],"changes":[{"code":"XDIMK","action":"remove"}],"reason":"Issue 52"}', Locked = true;
         ItemTok: Label '{"target":"%1","entryNos":[%2]}', Locked = true;
+        ReadWhenTok: Label 'With strict true, the request data has a key that this type does not declare. Without strict the same key only gives a warning with this code in warnings[], and the answer is otherwise unchanged.', Locked = true;
+        WriteWhenTok: Label 'The request data has a key that this type does not declare, also with strict false. Nothing was executed. parameter names the key; with two or more unknown keys the code is the same and errors[] lists each one.', Locked = true;
+        TopLevelTok: Label ' Only keys at the top level of data are checked.', Locked = true;
+        FixTok: Label 'Remove the key or use the declared name; see the parameters chapter.', Locked = true;
         NotAListTok: Label '{"target":"%1","entryNos":%2}', Locked = true;
 
     /// <summary>AC1: an entry number without a row is RecordNotFound, in English and Icelandic, without rows and previewToken.</summary>
@@ -362,6 +366,62 @@ codeunit 98304 "Dim Unknown Key Tst ori"
         AssertContains(ErrorHelp(RunErrors, 'InvalidParameterFormat'), 'not a whole number');
         AssertContains(ErrorHelp(PreviewErrors, 'RecordNotFound'), 'entryNos');
         AssertContains(ErrorHelp(RunErrors, 'RecordNotFound'), 'entryNos');
+    end;
+
+    /// <summary>#63: the errors chapter of every type lists UnknownParameter once, with the same English row in English and Icelandic.</summary>
+    [Test]
+    procedure Scenario_63_HelpListsUnknownParameter()
+    var
+        SavedLanguage: Integer;
+        Language: Integer;
+    begin
+        SavedLanguage := GlobalLanguage();
+        foreach Language in LanguageIds() do begin
+            GlobalLanguage(Language);
+            AssertReadRow(Enum::"Message Type ori"::"Dimensions.Entries.Find", '');
+            AssertReadRow(Enum::"Message Type ori"::"Dimensions.Correction.Get", '');
+            AssertReadRow(Enum::"Message Type ori"::"Dimensions.Correction.Preview", TopLevelTok);
+            AssertReadRow(Enum::"Message Type ori"::"Dimensions.Setup.Get", '');
+            AssertWriteRow(Enum::"Message Type ori"::"Dimensions.Correction.Run", TopLevelTok);
+            AssertWriteRow(Enum::"Message Type ori"::"Dimensions.Correction.Undo", '');
+            AssertWriteRow(Enum::"Message Type ori"::"Dimensions.Setup.Set", '');
+        end;
+        GlobalLanguage(SavedLanguage);
+    end;
+
+    local procedure LanguageIds() Result: List of [Integer]
+    begin
+        Result.Add(1033);
+        Result.Add(1039);
+    end;
+
+    local procedure AssertReadRow(MessageType: Enum "Message Type ori"; Suffix: Text)
+    begin
+        AssertUnknownParameterRow(MessageType, ReadWhenTok + Suffix);
+    end;
+
+    local procedure AssertWriteRow(MessageType: Enum "Message Type ori"; Suffix: Text)
+    begin
+        AssertUnknownParameterRow(MessageType, WriteWhenTok + Suffix);
+    end;
+
+    local procedure AssertUnknownParameterRow(MessageType: Enum "Message Type ori"; ExpectedWhen: Text)
+    var
+        Contracts: Codeunit "Msg Contract Mgt ori";
+        Contract: JsonObject;
+        Item: JsonToken;
+        Row: JsonObject;
+        Found: Integer;
+    begin
+        Contracts.GetContract(MessageType, Contract);
+        foreach Item in Contract.GetArray('errors') do
+            if Item.AsObject().GetText('code') = 'UnknownParameter' then begin
+                Row := Item.AsObject();
+                Found += 1;
+            end;
+        Assert.AreEqual(1, Found, 'UnknownParameter rows of ' + Format(MessageType));
+        Assert.AreEqual(ExpectedWhen, Row.GetText('when'), 'When of ' + Format(MessageType));
+        Assert.AreEqual(FixTok, Row.GetText('fix'), 'Fix of ' + Format(MessageType));
     end;
 
     /// <summary>A user with only the Dimensions read role and the base-application read role gets the same refusal and the same success.</summary>
