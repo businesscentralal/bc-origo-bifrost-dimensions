@@ -654,7 +654,7 @@ codeunit 10076494 "Dimensions Find Impl ori" implements "Msg Interface ori", "Ms
         end;
         foreach Item in Items do begin
             Index += 1;
-            if (not Item.IsValue()) or Item.AsValue().IsNull() then
+            if not Check.IsKeyValue(Item) then
                 Argument.AddError(Enum::"Bifrost Error Code ori"::InvalidParameter, EntryNosLbl, StrSubstNo(EntryNoPathLbl, Index), Check.Received(Item), EntryNosExpectedLbl, EntryNosNextStepLbl)
             else begin
                 Item.WriteTo(Serialized);
